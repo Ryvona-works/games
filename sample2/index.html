@@ -1,155 +1,87 @@
+<!-- © 2026 Ryvona. このゲームは Ryvona の見本です。無断での転載・再配布・改変・販売を禁じます。 -->
 <!doctype html>
 <html lang="ja">
 <head>
+<meta name="copyright" content="© 2026 Ryvona. このゲームは Ryvona の見本です。無断での転載・再配布・改変・販売を禁じます。">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#777777">
 <title>ミニゲーム</title>
-
 <script id="game-config">
-/* =====================================================================
-   設定（ここを書き換えるだけで、別のお店・イベント用にできます）
-   ※ 景品の金額には法律（景品表示法）の上限があります。くじで出す景品は、お店で上限を確認してから決めてください。
-
-   この見本を別のお店に使うときに変える所：
-     1. shopName と eventName（店名とくじの名前）
-     2. colors（色。背景を濃くするときは、下の色の説明の注意を読む）
-     3. art（タイトル画面の絵。パン屋でなければ "gift" か "none"）
-     4. prizes と miss（景品・確率・はずれの文。景品名は全角12字くらいまで）
-     5. texts の lead など、業種に合わない文（はずれの message、heroMark など）
-     6. storageKey（お店ごとに別の名前にする）
-     7. sampleNotice を ""（空）にする。credit はお店の希望に合わせる
-     ※ ファイルの冒頭の <title> と theme-color も、お店の名前と色にしておく
-   ===================================================================== */
 const CONFIG = {
-  // ---- お店・イベントの名前 ----
-  shopName: "パン工房 むぎとこね",   // 店名（画面の上に表示）
-  eventName: "焼きたてスクラッチ",    // くじの名前（タイトルとして大きく表示）
-
-  // ---- 色（"#rrggbb" の形で書きます） ----
-  // 背景（paper）を濃くしたら、文字（ink）を明るく、券（card）とマス（cell）を濃くして、文字が読めるようにする
-  // そのときは main も明るめにする（券の上の店名や「この画面をスタッフに見せてね」は main の色の文字のため）
+  shopName: "パン工房 むぎとこね",
+  eventName: "焼きたてスクラッチ",
   colors: {
-    main: "#b9502b",       // メインの色（ボタン、テント、見出しの飾り）
-    sub: "#5f7d3a",        // サブの色（けずった量のゲージ、小さな飾り）
-    paper: "#f6eedf",      // 背景の色（生成りの紙の色）
-    stripe: "#fffaf1",     // テントのしまの明るい方の色
-    ink: "#4a2e1c",        // 文字の色
-    crust: "#d29a52",      // カードのけずる面の色（明るい方）
-    crustDark: "#a4692e",  // カードのけずる面の色（暗い方）
-    miss: "#8a7a68",       // はずれの色
-    card: "#fffdf8",       // 券（けずるカード・結果の券）と、タイトル画面の小さなカードの地の色
-    cell: "#fffaf1",       // けずったあとのマスの地の色
-    shadow: "#4a2e1c",     // 券やテントの影の色（うすくして使う）
-    guide: "#4a2e1c",      // マスの上の案内（「ここを こすってね」）の帯の色
-    guideInk: "#fffaf1",   // 案内の帯の文字の色
-    onColor: "#ffffff"     // 色の付いたボタン・札（大当たり など）の上の文字の色
+    main: "#b9502b",
+    sub: "#5f7d3a",
+    paper: "#f6eedf",
+    stripe: "#fffaf1",
+    ink: "#4a2e1c",
+    crust: "#d29a52",
+    crustDark: "#a4692e",
+    miss: "#8a7a68",
+    card: "#fffdf8",
+    cell: "#fffaf1",
+    shadow: "#4a2e1c",
+    guide: "#4a2e1c",
+    guideInk: "#fffaf1",
+    onColor: "#ffffff"
   },
-
-  // ---- タイトル画面の絵 ----
-  // "bread"（食パン。パン屋向け）、"gift"（プレゼントの箱。どの業種でも使える）、"none"（絵なし）のどれか。
-  // ほかの値のときは、絵なしになります
   art: "bread",
-
-  // ---- 景品の一覧 ----
-  // カードは 3×3 の9マスです。遊ぶ人は1マスを選んでけずり、そのマスの中身が結果になります。
-  // 選んだマスも、結果のあとに開く残り8マスも、1マスずつ下の確率で別々に（独立に）決めます。
-  // 演出のために大当たりを増やしたり減らしたりはしません。
-  // そのため、残り8マスに大当たりが並ぶことも、1つも出ないこともあります。
-  //
-  // rate   : 出る確率（%）。合計が100にならなくても動きます（下の miss を参照）
-  // label  : 結果の見出し（大当たり、当たり など）。マスの中にも表示するので、短めに（4文字くらいまで）
-  // name   : 景品の名前（結果画面に大きく表示）
-  // note   : 景品の説明・使い方（小さく表示）
-  // color  : 景品の色
-  // effect : 演出の大きさ。"big"（大）、"mid"（中）、"small"（小）のどれか
   prizes: [
     { rate: 3,  label: "大当たり", name: "食パン1斤 プレゼント",  note: "本日中、レジでお渡しします", color: "#9c6a00", effect: "big" },
     { rate: 12, label: "当たり",   name: "お好きなパン1個 無料",  note: "300円までのパンが対象です", color: "#b9502b", effect: "mid" },
     { rate: 35, label: "小当たり", name: "お会計から 30円引き",    note: "本日のお会計で使えます",     color: "#5f7d3a", effect: "small" }
   ],
-
-  // ---- はずれの扱い ----
-  // enabled: true  … 確率の合計が100%に足りない分が「はずれ」になります（上の初期値なら 50% がはずれ）
-  // enabled: false … はずれなし。合計が100%でなくても、確率の比で必ずどれかの景品が出ます
-  // 合計が100%を超えたときは、比で割り振ります（はずれは出ません）。確率がすべて0なら、はずれになります
   miss: {
     enabled: true,
     label: "はずれ",
     name: "ざんねん…",
     message: "また焼きたてを食べに来てね"
   },
-
-  // ---- けずり方 ----
-  // 選んだマスの何%をけずったら、残りを自動で消して結果を出すか（1〜100）。
-  // 小数は四捨五入します。1より小さい値（0 やマイナス）は 1、100より大きい値は 100 にします。
-  // 数でない値や、空（"" や null）のときは 50 にします。
   revealPercent: 50,
-
-  // ---- 1日1回の制限 ----
-  // true にすると、同じ端末・同じ日の2回目は引けず、その日の結果をもう一度表示します
-  // （ブラウザの保存機能 localStorage を使います。使えない環境では制限なしで遊べます。
-  //   その環境では「1日1回」の案内も出しません）
   dailyLimit: false,
-
-  // ---- 結果画面の文 ----
   prizeNote: "この画面をスタッフに見せてね",
-
-  // ---- 見本であることの表示 ----
-  // タイトル画面と結果画面（景品の欄のすぐ下）に出します。
-  // 実際のお店に納品するときは "" （空）にすると消えます
   sampleNotice: "※ 架空のお店の見本です",
-
-  // ---- 画面の文 ----
-  // {pct} はけずる割合（revealPercent）、{label} は景品の label に置きかわります
   texts: {
-    lead: "9つのマスから1つ選んで、指でこすってね", // タイトル画面の説明
-    heroMark: "当",                    // タイトル画面の、小さなカードの絵に出す1文字
-    start: "カードをけずる",            // スタートボタン
-    noteLimit: "参加は1日1回まで",      // タイトル画面の下の注意（1日1回の制限が効いているときだけ出ます）
-    noteMiss: "はずれもあります",       // タイトル画面の下の注意（はずれが出る設定のときだけ出ます）
-    noteJoin: "／",                     // 上の2つを並べるときの区切り
-    ticketBrand: "SCRATCH",            // けずる画面の券の右上の文字
-    guide: "ここを こすってね",         // マスの上に重ねる案内
+    lead: "9つのマスから1つ選んで、指でこすってね",
+    heroMark: "当",
+    start: "カードをけずる",
+    noteLimit: "参加は1日1回まで",
+    noteMiss: "はずれもあります",
+    noteJoin: "／",
+    ticketBrand: "SCRATCH",
+    guide: "ここを こすってね",
     guideSub: "好きなマスを1つ",
-    stepChoose: "マスを1つ えらんでね", // けずる画面の見出し（マスを選ぶ前）
-    stepScratch: "そのマスを こすってね", // （マスを選んだあと）
+    stepChoose: "マスを1つ えらんでね",
+    stepScratch: "そのマスを こすってね",
     hint: "えらんだマスを{pct}%けずると、結果が出ます",
     meterLabel: "えらんだマスの けずった量",
-    mineTag: "えらんだマス",           // 選んだマスの下に付く札
-    stepHit: "{label}！",              // 当たりが出たときの見出し
-    stepMiss: "ざんねん…",             // はずれのときの見出し
-    stepOthers: "ほかのマスは…",       // 残りのマスを開くときの見出し
-    seeResult: "結果を見る",           // 残りのマスが開いたあとに出るボタン
-    resHit: "おめでとう！",            // 結果画面の見出し（当たり）
-    resMiss: "けっか",                 // （はずれ）
-    resRevisit: "今日の結果",          // （1日1回の制限で、今日の結果をもう一度出すとき）
+    mineTag: "えらんだマス",
+    stepHit: "{label}！",
+    stepMiss: "ざんねん…",
+    stepOthers: "ほかのマスは…",
+    seeResult: "結果を見る",
+    resHit: "おめでとう！",
+    resMiss: "けっか",
+    resRevisit: "今日の結果",
     metaTime: "日時",
     metaCode: "確認番号",
     retry: "もう一度ひく",
     limitDone: "参加は1日1回です。また明日どうぞ！",
     limitRevisit: "今日はもう引きました。また明日どうぞ！"
   },
-
-  // ---- その他 ----
-  credit: "Sample by Ryvona",                  // 画面の隅に出す小さな文字
-  storageKey: "mugitokone-scratch-today"       // 今日の結果を保存する名前（お店ごとに変える）
+  credit: "Sample by Ryvona",
+  storageKey: "mugitokone-scratch-today"
 };
 </script>
-
 <script id="game-logic">
-/* =====================================================================
-   くじの計算（画面に依存しない小さな関数。node でも試せます）
-   ===================================================================== */
 const ScratchLogic = (function () {
-  // 確率の値を数にする（数でない物、0以下、無限大は 0 とみなす）
   function toRate(v) {
     var n = Number(v);
     return isFinite(n) && n > 0 ? n : 0;
   }
-
-  // 景品とはずれの「出る割合」の表を作る。index は景品の番号、はずれは -1。p の合計は 1
   function buildTable(prizes, miss) {
     var list = Array.isArray(prizes) ? prizes : [];
     var items = [], sum = 0;
@@ -164,10 +96,6 @@ const ScratchLogic = (function () {
     if (!(total > 0)) return [{ index: -1, p: 1 }];
     return items.map(function (it) { return { index: it.index, p: it.w / total }; });
   }
-
-  // 0 以上 1 未満の乱数 r から、当たった景品の番号を返す（はずれは -1）。
-  // r が数でない（NaN など）、または 0〜1 の範囲の外のときは、はずれ（-1）にする。
-  // （はずれなしの設定でも、乱数がおかしいときだけは、はずれ扱いにして当たりが増えないようにする）
   function pickPrize(r, prizes, miss) {
     if (typeof r !== "number" || !(r >= 0 && r < 1)) return -1;
     var table = buildTable(prizes, miss);
@@ -176,25 +104,19 @@ const ScratchLogic = (function () {
       acc += table[i].p;
       if (r < acc) return table[i].index;
     }
-    return table[table.length - 1].index; // 足し算の誤差で最後まで届かなかったとき
+    return table[table.length - 1].index;
   }
-
-  // n マスの中身を決める。どのマスも pickPrize で、同じ確率で別々に決める（演出のための調整はしない）
   function dealCells(rand, n, prizes, miss) {
     var out = [];
     for (var i = 0; i < n; i++) out.push(pickPrize(rand(), prizes, miss));
     return out;
   }
-
-  // 設定の revealPercent を 1〜100 の整数にする（数でない値・空は 50）
   function toRevealPercent(v) {
     if (v === null || v === undefined || v === "" || typeof v === "boolean") return 50;
     var n = Number(v);
     if (!isFinite(n)) return 50;
     return Math.max(1, Math.min(100, Math.round(n)));
   }
-
-  // 確認番号を作る（見まちがえやすい 0 O 1 I L は使わない）
   var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   function makeCode(rand, len) {
     var s = "";
@@ -204,16 +126,11 @@ const ScratchLogic = (function () {
     }
     return s;
   }
-
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
-  // 端末の時刻での日付（"2026-11-23" の形）。1日1回の判定に使う
   function dayKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
-  // 画面に出す日時（"2026/11/23 14:05" の形）
   function formatDateTime(d) {
     return d.getFullYear() + "/" + pad2(d.getMonth() + 1) + "/" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
   }
-
-  // 保存してあった結果を読む。今日の物で、形が正しいときだけ返す（それ以外は null）
   function parseRecord(raw, today) {
     if (typeof raw !== "string" || !raw) return null;
     var rec;
@@ -222,10 +139,6 @@ const ScratchLogic = (function () {
     if (rec.day !== today || typeof rec.name !== "string" || typeof rec.code !== "string" || !isFinite(rec.at)) return null;
     return rec;
   }
-
-  // けずった所を、マスを cols x rows の小さな区画に分けて記録する。
-  // 線分 (x0,y0)-(x1,y1) から半径 r 以内に区画の中心がある所を 1 にし、新しく 1 にした数を返す。
-  // w, h はマスの大きさ（座標と同じ単位）
   function markSegment(grid, cols, rows, w, h, x0, y0, x1, y1, r) {
     var cw = w / cols, ch = h / rows, added = 0;
     var c0 = Math.max(0, Math.floor((Math.min(x0, x1) - r) / cw));
@@ -245,21 +158,17 @@ const ScratchLogic = (function () {
     }
     return added;
   }
-
-  // けずれた割合（0〜1）
   function coverage(grid) {
     var n = 0;
     for (var i = 0; i < grid.length; i++) if (grid[i]) n++;
     return grid.length ? n / grid.length : 0;
   }
-
   return { buildTable: buildTable, pickPrize: pickPrize, dealCells: dealCells, toRevealPercent: toRevealPercent,
            makeCode: makeCode, dayKey: dayKey, formatDateTime: formatDateTime, parseRecord: parseRecord,
            markSegment: markSegment, coverage: coverage };
 })();
 if (typeof module !== "undefined" && module.exports) { module.exports = ScratchLogic; }
 </script>
-
 <style>
   :root {
     --main: #b9502b;
@@ -269,14 +178,14 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     --ink: #4a2e1c;
     --crust: #d29a52;
     --crust-dark: #a4692e;
-    --card: #fffdf8;    /* 券の地 */
-    --cell: #fffaf1;    /* マスの地 */
-    --shadow: #4a2e1c;  /* 影 */
-    --guide: #4a2e1c;   /* 案内の帯 */
+    --card: #fffdf8;
+    --cell: #fffaf1;
+    --shadow: #4a2e1c;
+    --guide: #4a2e1c;
     --guide-ink: #fffaf1;
-    --on-color: #fff;   /* 色の付いたボタン・札の上の文字 */
-    --accent: #b9502b;  /* 結果ごとの色（景品の色に切り替える） */
-    --awning: 30px;     /* テントの高さ（しまの部分） */
+    --on-color: #fff;
+    --accent: #b9502b;
+    --awning: 30px;
     --serif: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "BIZ UDPMincho", "Noto Serif JP", serif;
     --sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", system-ui, sans-serif;
   }
@@ -287,7 +196,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     font-family: var(--sans);
     color: var(--ink);
     background-color: var(--paper);
-    /* 小麦粉を散らしたような、細かい点の模様 */
     background-image:
       radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1.6px),
       radial-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1.6px);
@@ -298,8 +206,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
   }
-
-  /* ---------- お店のテント（全画面の上に固定） ---------- */
   .awning {
     position: fixed; left: 0; right: 0; top: 0; z-index: 30; pointer-events: none;
     height: calc(env(safe-area-inset-top, 0px) + var(--awning));
@@ -312,9 +218,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       radial-gradient(circle at 14px 0, var(--main) 13.5px, transparent 14px) 0 0 / 56px 14px repeat-x,
       radial-gradient(circle at 42px 0, var(--stripe) 13.5px, transparent 14px) 0 0 / 56px 14px repeat-x;
   }
-
-  /* ---------- 画面の共通の型 ----------
-     中身が画面に収まらないときは、画面の中で縦にスクロールできる（カードの上ではスクロールしない） */
   .screen {
     position: fixed; inset: 0; z-index: 10;
     overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
@@ -323,24 +226,19 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     transition: opacity .35s ease, visibility 0s linear .35s;
   }
   .screen.show { opacity: 1; visibility: visible; transition: opacity .35s ease; }
-  /* 消えていく途中の画面は、見えていても押せないようにする（visibility は 0.35 秒遅れて切り替わるため） */
   .screen:not(.show) { pointer-events: none; }
-
-  /* 見本であることの表示 */
   .sample-notice { font-size: 12px; font-weight: 800; line-height: 1.4; color: var(--ink); text-align: center; letter-spacing: .02em; }
   .sample-notice[hidden] { display: none; }
   .title-top .sample-notice { margin-top: 6px; }
   .coupon .sample-notice { margin-top: 6px; }
   .inner { width: 100%; max-width: 380px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
-
   .shop {
     display: flex; align-items: center; gap: 10px; width: 100%;
     font-family: var(--serif); font-weight: 700; font-size: 14px; letter-spacing: .12em; color: var(--main);
     text-align: center; line-height: 1.4;
-    word-break: keep-all; overflow-wrap: anywhere; /* 長い店名は空白の所で折り返す（日本語の単語の途中で切らない） */
+    word-break: keep-all; overflow-wrap: anywhere;
   }
   .shop::before, .shop::after { content: ""; flex: 1; min-width: 14px; height: 1px; background: currentColor; opacity: .5; }
-
   .btn {
     display: block; width: 100%; border: 0; cursor: pointer;
     font-family: var(--sans); font-size: 21px; font-weight: 800; letter-spacing: .12em; color: var(--on-color);
@@ -353,8 +251,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--main) 60%, #2a160a); }
   .btn:focus-visible { outline: 3px solid var(--sub); outline-offset: 4px; }
   .btn:disabled { filter: grayscale(.5); opacity: .7; }
-
-  /* ---------- タイトル画面 ---------- */
   #titleScreen .inner { justify-content: space-between; gap: 8px; }
   .title-top { width: 100%; text-align: center; }
   h1 {
@@ -380,10 +276,8 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   .hero .hero-art { position: absolute; right: -6px; bottom: -6px; width: 84px; height: auto; transform: rotate(8deg); }
   .hero .hero-art svg { width: 100%; height: auto; display: block; }
   .hero .bob { animation: bob 3s ease-in-out infinite; }
-  /* 絵なし（art: "none"）のときは、小さなカードを真ん中に置く */
   .hero.no-art .mini { transform: translate(-50%, -50%) rotate(-5deg); }
   @keyframes bob { 0%,100% { transform: rotate(8deg) translateY(0); } 50% { transform: rotate(4deg) translateY(-5px); } }
-
   .prize-list { list-style: none; width: 100%; border-top: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
   .prize-list li {
     display: flex; align-items: center; gap: 10px; padding: 7px 2px;
@@ -396,8 +290,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   .prize-list .nm { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.3; }
   .title-bottom { width: 100%; }
   .small-note { margin-top: 9px; text-align: center; font-size: 12px; font-weight: 700; opacity: .72; }
-
-  /* ---------- けずる画面 ---------- */
   #scratchScreen .inner {
     display: grid; justify-content: stretch; align-content: center; justify-items: center; row-gap: 12px;
     grid-template-columns: 100%; grid-template-areas: "title" "ticket" "meter";
@@ -409,7 +301,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   .ticket-wrap { grid-area: ticket; width: 100%; filter: drop-shadow(0 4px 0 color-mix(in srgb, var(--shadow) 12%, transparent)) drop-shadow(0 12px 18px color-mix(in srgb, var(--shadow) 14%, transparent)); }
   .ticket {
     position: relative; width: 100%; background: var(--card); border-radius: 14px; padding: 10px 14px 14px;
-    /* 左右のふちに、半円の切り欠きを入れて、券らしく見せる */
     -webkit-mask: radial-gradient(circle at 0 50%, transparent 10px, #000 10.5px) left / 51% 100% no-repeat,
                   radial-gradient(circle at 100% 50%, transparent 10px, #000 10.5px) right / 51% 100% no-repeat;
             mask: radial-gradient(circle at 0 50%, transparent 10px, #000 10.5px) left / 51% 100% no-repeat,
@@ -418,8 +309,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   .ticket-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11px; font-weight: 800; letter-spacing: .08em; margin-bottom: 8px; color: var(--main); }
   .ticket-head b { min-width: 0; font-family: var(--serif); font-size: 14px; line-height: 1.35; color: var(--ink); letter-spacing: .1em; word-break: keep-all; overflow-wrap: anywhere; }
   .ticket-head span { flex: none; }
-
-  /* 3×3 のマス。カードの上では、ページがスクロールしない */
   .board {
     position: relative; width: 100%; aspect-ratio: 1 / 1; margin: 0 auto;
     display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 6px;
@@ -457,8 +346,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     color: var(--on-color); background: var(--accent); border-radius: 99px; padding: 1px 7px; opacity: 0;
   }
   .cell.mine.revealed .mine-tag { opacity: 1; transition: opacity .3s ease .2s; }
-
-  /* マスの上に重ねる案内（最初に指が触れたら薄くして消す） */
   .guide {
     position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none;
     transform: translate(-50%, -50%);
@@ -469,14 +356,12 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   }
   .guide small { display: block; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0; opacity: .85; text-align: center; }
   .guide.off { opacity: 0; }
-
   .meter-box { grid-area: meter; width: 100%; min-height: 40px; }
   .meter-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 800; margin-bottom: 6px; }
   .meter-row b { font-size: 15px; font-variant-numeric: tabular-nums; }
   .meter-bar { position: relative; height: 12px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
   .meter-clip { position: absolute; inset: 0; border-radius: 99px; overflow: hidden; }
   #meterFill { height: 100%; width: 100%; background: var(--sub); transform-origin: left center; transform: scaleX(0); transition: transform .12s linear; }
-  /* 結果が出る位置の印 */
   .meter-mark { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px solid var(--ink); }
   .meter-mark::before {
     content: ""; position: absolute; left: -6px; top: -5px;
@@ -491,14 +376,11 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   @keyframes glow { 0%,100% { transform: scale(1); } 40% { transform: scale(1.04) rotate(-1deg); } 70% { transform: scale(1.02) rotate(1deg); } }
   .ticket-wrap.miss { animation: sway .6s ease-in-out 1; }
   @keyframes sway { 0%,100% { transform: none; } 30% { transform: translateX(-6px); } 60% { transform: translateX(5px); } }
-
-  /* ---------- 結果画面 ---------- */
   #resultScreen .inner { justify-content: center; gap: 12px; }
   .res-head { width: 100%; text-align: center; }
   .coupon-wrap { width: 100%; filter: drop-shadow(0 4px 0 color-mix(in srgb, var(--shadow) 12%, transparent)) drop-shadow(0 12px 18px color-mix(in srgb, var(--shadow) 14%, transparent)); }
   .coupon {
     width: 100%; background: var(--card); border-radius: 4px; text-align: center; padding: 18px 18px 16px;
-    /* 上と下のふちを、ぎざぎざに切った券の形にする */
     -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 51% repeat-x,
                   conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 16px 51% repeat-x;
             mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 51% repeat-x,
@@ -522,14 +404,11 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   .res-head p { font-family: var(--serif); font-weight: 800; font-size: 22px; letter-spacing: .08em; }
   .screen.show .coupon-wrap { animation: rise .5s cubic-bezier(.2,1.3,.4,1) both; }
   @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
-
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 25; pointer-events: none; }
   #credit {
     position: fixed; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); z-index: 40;
     font-size: 10px; font-weight: 700; letter-spacing: .05em; color: color-mix(in srgb, var(--ink) 75%, transparent); pointer-events: none;
   }
-
-  /* 縦が短い画面（iPhone SE の Safari など） */
   @media (max-height: 620px) {
     .screen { padding-top: calc(env(safe-area-inset-top, 0px) + var(--awning) + 20px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }
     h1 { font-size: clamp(28px, 9vw, 34px); margin-top: 4px; }
@@ -549,14 +428,11 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     .res-head p { font-size: 19px; }
     #resultScreen .inner { gap: 9px; }
   }
-
-  /* 横向きで、縦が短い画面（スマホを横にしたとき）。左右に並べて、縦に収める */
   @media (orientation: landscape) and (max-height: 520px) {
     :root { --awning: 16px; }
     .awning::after { height: 9px; background-size: 56px 10px, 56px 10px; }
     .screen { padding-top: calc(env(safe-area-inset-top, 0px) + var(--awning) + 18px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
     .inner { max-width: 760px; }
-
     #titleScreen .inner {
       display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "top list" "hero bottom";
       column-gap: 28px; row-gap: 10px; align-content: center; align-items: center; justify-items: center;
@@ -567,7 +443,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     .prize-list { grid-area: list; align-self: end; }
     .title-bottom { grid-area: bottom; align-self: start; }
     h1 { font-size: clamp(22px, 4.4vw, 32px); }
-
     #scratchScreen .inner {
       grid-template-columns: auto minmax(170px, 300px); grid-template-rows: 1fr 1fr;
       grid-template-areas: "ticket title" "ticket meter";
@@ -578,10 +453,8 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     .ticket-wrap { width: auto; }
     .ticket { padding: 8px 12px 10px; }
     .ticket-head { display: none; }
-    /* マスの大きさを、画面の高さに合わせる */
     .board { width: calc(100vh - 82px); width: calc(100dvh - 82px); min-width: 200px; max-width: 420px; }
     .step-title { font-size: 21px; }
-
     #resultScreen .inner {
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); grid-template-areas: "coupon head" "coupon foot";
       column-gap: 26px; row-gap: 12px; align-content: center; justify-content: center;
@@ -595,7 +468,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     .perf { margin: 8px -4px 7px; }
     .meta { margin-top: 7px; }
   }
-  /* 横向きで、幅も狭い画面（568x320 など）：右の列を細くして、券の列を広げる（景品名が細く折れないように） */
   @media (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
     #resultScreen .inner { grid-template-columns: minmax(0, 1fr) minmax(150px, 200px); column-gap: 18px; }
     .res-name { font-size: 22px; line-height: 1.2; }
@@ -605,8 +477,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     .meta dd { font-size: 14px; }
     .meta dd.code { font-size: 16px; }
   }
-
-  /* 動きを減らす設定の人向け */
   @media (prefers-reduced-motion: reduce) {
     .hero .bob, .ticket-wrap.big, .ticket-wrap.miss, .screen.show .coupon-wrap,
     .cell.opened .face, .cell.mine.revealed.hit .face, .cell.nudge { animation: none !important; }
@@ -617,8 +487,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
 </head>
 <body>
   <div class="awning" aria-hidden="true"></div>
-
-  <!-- タイトル画面 -->
   <section id="titleScreen" class="screen" aria-label="タイトル画面">
     <div class="inner">
       <div class="title-top">
@@ -638,8 +506,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       </div>
     </div>
   </section>
-
-  <!-- けずる画面 -->
   <section id="scratchScreen" class="screen" aria-label="カードをけずる画面">
     <div class="inner">
       <div class="scratch-title">
@@ -663,8 +529,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       </div>
     </div>
   </section>
-
-  <!-- 結果画面 -->
   <section id="resultScreen" class="screen" aria-label="結果画面" aria-live="polite">
     <div class="inner">
       <div class="res-head"><p id="resHead"></p></div>
@@ -689,10 +553,8 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       </div>
     </div>
   </section>
-
   <canvas id="fx" aria-hidden="true"></canvas>
   <div id="credit"></div>
-
 <script id="game-main">
 (function () {
   "use strict";
@@ -700,18 +562,13 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   var reduceMotion = false;
   try { reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
-
-  // 画面の文（texts に無い物は、ここに書いた文を使う）
   var T = (C.texts && typeof C.texts === "object") ? C.texts : {};
   function txt(k, def) { return typeof T[k] === "string" ? T[k] : def; }
-  // {pct} などを置きかえる（「$&」などが入っていても、そのまま入るように関数で渡す）
   function fill(s, map) {
     return String(s).replace(/\{(\w+)\}/g, function (m, k) {
       return Object.prototype.hasOwnProperty.call(map, k) ? String(map[k]) : m;
     });
   }
-
-  /* ---------- 設定を画面に反映 ---------- */
   var col = C.colors || {};
   var rootStyle = document.documentElement.style;
   [["--main", col.main], ["--sub", col.sub], ["--paper", col.paper], ["--stripe", col.stripe],
@@ -733,29 +590,24 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
    ["metaTime", "metaTime", "日時"], ["metaCode", "metaCode", "確認番号"], ["retryBtn", "retry", "もう一度ひく"]].forEach(function (a) {
     $(a[0]).textContent = txt(a[1], a[2]);
   });
-  // 見本であることの表示（CONFIG.sampleNotice が空なら出さない）
   var notice = typeof C.sampleNotice === "string" ? C.sampleNotice.trim() : "";
   Array.prototype.forEach.call(document.querySelectorAll("[data-notice]"), function (el) {
     el.textContent = notice;
     el.hidden = !notice;
   });
-  var revealPct = L.toRevealPercent(C.revealPercent); // 1〜100 の整数
+  var revealPct = L.toRevealPercent(C.revealPercent);
   var prizes = Array.isArray(C.prizes) ? C.prizes : [];
   var miss = C.miss || {};
   var missPossible = L.buildTable(prizes, miss).some(function (t) { return t.index === -1; });
-
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-
-  /* ---------- 保存（使えない環境でも例外を出さない） ---------- */
   var store = {
     get: function () { try { return window.localStorage.getItem(C.storageKey); } catch (e) { return null; } },
     set: function (v) { try { window.localStorage.setItem(C.storageKey, v); return true; } catch (e) { return false; } }
   };
-  // 保存が本当に使えるかを、書いて読んで確かめる（使えないときは、1日1回の制限は効かない）
   function storageWorks() {
     try {
       var k = C.storageKey + "-check";
@@ -765,10 +617,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       return ok;
     } catch (e) { return false; }
   }
-  // 実際に効いている「1日1回」。設定が ON でも、保存が使えなければ OFF と同じに扱い、案内も出さない
   var limitOn = !!C.dailyLimit && storageWorks();
-
-  // タイトル画面の景品の一覧（出る確率が 0 の景品は出さない）
   var listHtml = "";
   prizes.forEach(function (p) {
     if (!(Number(p.rate) > 0)) return;
@@ -785,10 +634,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   $("scratchHint").textContent = fill(txt("hint", "えらんだマスを{pct}%けずると、結果が出ます"), { pct: revealPct });
   $("meterMark").style.left = revealPct + "%";
   $("resStaff").textContent = C.prizeNote;
-
-  // タイトル画面の絵（CONFIG.art で選ぶ。外部の画像は使わず、ここで描く）
   var ART = {
-    // 山形の食パン（顔は描かない）
     bread: function () {
       return '<svg viewBox="0 0 120 92" aria-hidden="true">' +
         '<path d="M14 86 V48 C6 44 6 22 26 18 C34 8 50 6 60 14 C70 6 86 8 94 18 C114 22 114 44 106 48 V86 Z" fill="#fbe7c4" stroke="' + esc(col.crustDark || "#a4692e") + '" stroke-width="6" stroke-linejoin="round"/>' +
@@ -796,7 +642,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
         '<path d="M36 26 Q42 22 48 25 M72 25 Q78 22 84 26" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".55"/>' +
         "</svg>";
     },
-    // プレゼントの箱（どの業種でも使える絵。色はメインの色と、テントの明るい色）
     gift: function () {
       var box = esc(col.main || "#b9502b"), rib = esc(col.stripe || "#fffaf1"), line = esc(col.shadow || "#4a2e1c");
       var st = '" stroke="' + line + '" stroke-opacity=".45" stroke-width="3" stroke-linejoin="round"';
@@ -817,11 +662,9 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   if (typeof C.art === "string" && Object.prototype.hasOwnProperty.call(ART, C.art)) {
     heroArt.innerHTML = ART[C.art]();
   } else {
-    heroArt.hidden = true; // "none" やほかの値のときは絵を出さず、小さなカードを真ん中に置く
+    heroArt.hidden = true;
     heroArt.parentNode.classList.add("no-art");
   }
-
-  /* ---------- 乱数（使えるなら暗号用の乱数を使う） ---------- */
   function rand() {
     try {
       var a = new Uint32Array(1);
@@ -829,21 +672,15 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       return a[0] / 4294967296;
     } catch (e) { return Math.random(); }
   }
-
-  /* ---------- 画面の切り替え ---------- */
-  // title → scratch（マスを選ぶ前は chosen が -1）→ reveal（残りのマスを開く）→ result
   var phase = "title";
   function show(id) {
     ["titleScreen", "scratchScreen", "resultScreen"].forEach(function (s) {
       var on = s === id;
       $(s).classList.toggle("show", on);
-      // 隠れる画面は、すぐにキーボード操作や読み上げの対象からも外す
       if (on) $(s).removeAttribute("inert"); else $(s).setAttribute("inert", "");
       if (on) $(s).scrollTop = 0;
     });
   }
-
-  // 景品の番号から、表示する中身を作る（はずれは -1）
   function describe(index) {
     var p = prizes[index];
     if (index >= 0 && p) {
@@ -851,8 +688,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     }
     return { miss: true, label: miss.label || "はずれ", name: miss.name || "はずれ", note: miss.message || "", color: col.miss || "#8a7a68", effect: "miss" };
   }
-
-  /* ---------- 9つのマス ---------- */
   var N = 9;
   var board = $("board");
   var cells = [];
@@ -865,13 +700,11 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     var cvs = el.querySelector("canvas");
     cells.push({ el: el, label: el.querySelector(".face-label"), cv: cvs, cx: cvs.getContext("2d"), w: 0, h: 0 });
   }
-
-  var GRID = 16;                       // 選んだマスの、けずった量を数える区画（16 x 16）
+  var GRID = 16;
   var grid = new Uint8Array(GRID * GRID);
   var brush = 14, chosen = -1, current = null;
-  var strokes = {};                    // 指（ポインター）ごとの、前の位置
+  var strokes = {};
   var timers = [];
-
   function setupCell(c, i) {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     c.w = c.cv.offsetWidth || 80; c.h = c.cv.offsetHeight || 80;
@@ -879,32 +712,27 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     c.cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     paintCover(c, i);
   }
-
   function paintCover(c, i) {
     var cx = c.cx, w = c.w, h = c.h;
     cx.globalCompositeOperation = "source-over";
     var g = cx.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, col.crust || "#d29a52"); g.addColorStop(1, col.crustDark || "#a4692e");
     cx.fillStyle = g; cx.fillRect(0, 0, w, h);
-    // 小麦粉の粒のような点（マスごとに決まった並び）
     var seed = 7 + i * 101;
     function r01() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
     for (var k = 0; k < 16; k++) {
       cx.fillStyle = k % 3 ? "rgba(255,248,230,.3)" : "rgba(90,50,20,.18)";
       cx.beginPath(); cx.arc(r01() * w, r01() * h, 0.8 + r01() * 1.6, 0, Math.PI * 2); cx.fill();
     }
-    // パンのクープ（切れ目）のような線（パンの絵のときだけ）
     if (C.art === "bread") {
     cx.strokeStyle = "rgba(255,240,210,.38)"; cx.lineWidth = Math.max(3, w * 0.06); cx.lineCap = "round";
     cx.beginPath(); cx.moveTo(w * 0.22, h * 0.3); cx.quadraticCurveTo(w * 0.5, h * 0.16, w * 0.78, h * 0.32); cx.stroke();
     }
-    // マスの番号（どのマスかわかるように、小さく）
     cx.font = "800 " + Math.round(Math.max(11, w * 0.16)) + 'px "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif';
     cx.textAlign = "center"; cx.textBaseline = "middle";
     cx.fillStyle = "rgba(255,250,241,.6)";
     cx.fillText(String(i + 1), w / 2, h * 0.64);
   }
-
   function setupBoard() {
     clearTimers();
     chosen = -1; current = null; strokes = {};
@@ -927,13 +755,10 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     $("ticketWrap").className = "ticket-wrap";
     updateMeter(0);
   }
-
   function updateMeter(pct) {
     $("meterFill").style.transform = "scaleX(" + (pct / 100).toFixed(3) + ")";
     $("meterText").textContent = pct + "%";
   }
-
-  // マスを選ぶ。ここで、選んだマスと残り8マスの中身を、同じ確率で別々に決める
   function choose(i) {
     chosen = i;
     var now = new Date();
@@ -943,7 +768,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       v: 2, day: L.dayKey(now), at: now.getTime(), code: L.makeCode(rand, 6),
       miss: d.miss, label: d.label, name: d.name, note: d.note, color: d.color, effect: d.effect
     };
-    // 選んだ時点で保存する（途中で再読み込みしても、引き直しにならないように）
     if (limitOn && !store.set(JSON.stringify(current))) { limitOn = false; updateTitleNote(); }
     cells.forEach(function (c, j) {
       var dj = describe(deal[j]);
@@ -954,12 +778,10 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     $("guide").classList.add("off");
     $("stepText").textContent = txt("stepScratch", "そのマスを こすってね");
   }
-
   function nudgeMine() {
     var el = cells[chosen].el;
     el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge");
   }
-
   function toLocal(c, e) {
     var rect = c.cv.getBoundingClientRect();
     return {
@@ -968,34 +790,30 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       sx: e.clientX, sy: e.clientY
     };
   }
-
   function scratch(a, b) {
     var c = cells[chosen], cx = c.cx;
     cx.globalCompositeOperation = "destination-out";
-    cx.strokeStyle = "#000"; // 消す強さは色の濃さで決まるので、不透明な色で完全に消す
+    cx.strokeStyle = "#000";
     cx.lineCap = "round"; cx.lineJoin = "round"; cx.lineWidth = brush * 2;
     cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x + 0.01, b.y); cx.stroke();
     cx.globalCompositeOperation = "source-over";
     L.markSegment(grid, GRID, GRID, c.w, c.h, a.x, a.y, b.x, b.y, brush);
     crumbs(b.sx, b.sy);
-    // 表示の数字と、結果が出るかの判定に、同じ値を使う（表示が50%なのに出ない、をなくす）
     var pct = Math.round(L.coverage(grid) * 100);
     updateMeter(pct);
     if (pct >= revealPct) reveal();
   }
-
   function cellIndexOf(target) {
     var el = target && target.closest ? target.closest(".cell") : null;
     return el ? Number(el.getAttribute("data-i")) : -1;
   }
-
   board.addEventListener("pointerdown", function (e) {
     if (phase !== "scratch") return;
     var i = cellIndexOf(e.target);
     if (i < 0) return;
     e.preventDefault();
     if (chosen < 0) choose(i);
-    if (i !== chosen) { nudgeMine(); return; } // ほかのマスは、触っても削れない
+    if (i !== chosen) { nudgeMine(); return; }
     var c = cells[chosen];
     try { c.cv.setPointerCapture(e.pointerId); } catch (err) {}
     var p = toLocal(c, e);
@@ -1014,12 +832,9 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   board.addEventListener("pointerup", endStroke);
   board.addEventListener("pointercancel", endStroke);
   board.addEventListener("lostpointercapture", endStroke);
-  // こすっている間は、ページがスクロールしないようにする（touch-action に対応していない古い端末向け）
   board.addEventListener("touchmove", function (e) { if (phase === "scratch") e.preventDefault(); }, { passive: false });
-
-  /* ---------- 流れ ---------- */
   function startDraw() {
-    clearFx(); // 前の回の紙ふぶきやパンくずを消す
+    clearFx();
     if (limitOn) {
       var saved = L.parseRecord(store.get(), L.dayKey(new Date()));
       if (saved) { showResult(saved, true); return; }
@@ -1028,16 +843,12 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     show("scratchScreen");
     setupBoard();
   }
-
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function clearTimers() { timers.forEach(clearTimeout); timers = []; }
-
-  // 結果が出たあと、残り8マスを開くまでの間と、開く間隔（ミリ秒）
   var PAUSE = { big: 1300, mid: 1000, small: 850, miss: 750 };
   var STEP = 220;
-  var SEE_DELAY = 500; // 最後のマスを開き始めてから「結果を見る」を出すまで（開く動きが終わるのを待つ）
-  var SEE_LOCK = 600;  // 「結果を見る」が出た直後に押せない間
-
+  var SEE_DELAY = 500;
+  var SEE_LOCK = 600;
   function reveal() {
     if (phase !== "scratch") return;
     phase = "reveal";
@@ -1059,8 +870,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
       if (eff === "miss") $("ticketWrap").classList.add("miss");
     }
     celebrate(eff, current.color, mine.el.getBoundingClientRect());
-
-    // 残り8マスを、番号の順に1つずつ開く（動きを減らす設定では、まとめて開く）
     var rest = [];
     for (var i = 0; i < N; i++) if (i !== chosen) rest.push(i);
     var t = reduceMotion ? 500 : (PAUSE[eff] || 900);
@@ -1068,21 +877,17 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     rest.forEach(function (j, k) {
       later(function () { cells[j].el.classList.remove("locked"); cells[j].el.classList.add("opened"); }, t + (reduceMotion ? 0 : k * STEP));
     });
-    // 残り8マスが開き終わったら「結果を見る」を出す。押すまで結果画面には進まない
     var lastOpen = t + (reduceMotion ? 0 : (rest.length - 1) * STEP);
     later(showSeeButton, lastOpen + SEE_DELAY);
   }
-
   function showSeeButton() {
     if (phase !== "reveal") return;
     var b = $("seeBtn");
     b.hidden = false;
-    b.disabled = true; // 出た直後の連打で、すぐ結果画面に進まないように
+    b.disabled = true;
     later(function () { b.disabled = false; }, SEE_LOCK);
-    // 画面が小さくてボタンが見えない所にあるときは、見える所までスクロールする
     try { b.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" }); } catch (e) {}
   }
-
   function showResult(rec, revisit) {
     clearTimers();
     phase = "result";
@@ -1104,25 +909,20 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     } else {
       msg.hidden = true;
       btn.hidden = false;
-      btn.disabled = true; // 結果が出た直後の誤タップで、すぐ次が始まらないように
+      btn.disabled = true;
       setTimeout(function () { btn.disabled = false; }, 700);
     }
     show("resultScreen");
   }
-
   $("startBtn").addEventListener("click", function () { if (phase === "title") startDraw(); });
   $("retryBtn").addEventListener("click", function () { if (phase === "result" && !limitOn) startDraw(); });
   $("seeBtn").addEventListener("click", function () { if (phase === "reveal" && current) showResult(current, false); });
-
-  // 画面の向きが変わったとき、まだマスを選んでいなければ、カバーを新しい大きさで描き直す
   window.addEventListener("resize", function () {
     if (phase === "scratch" && chosen < 0) {
       cells.forEach(setupCell);
       brush = Math.max(11, Math.min(24, (cells[0].w || 80) * 0.19));
     }
   });
-
-  /* ---------- 演出（紙ふぶき、パンくず） ---------- */
   var fx = $("fx"), fctx = fx.getContext("2d"), FW = 0, FH = 0, FDPR = 1;
   var parts = [], running = false, lastT = 0;
   function resizeFx() {
@@ -1132,21 +932,17 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
   }
   window.addEventListener("resize", resizeFx);
   resizeFx();
-
-  // 演出を全部消す（「もう一度」のとき）
   function clearFx() {
     parts.length = 0;
     fctx.setTransform(1, 0, 0, 1, 0, 0);
     fctx.clearRect(0, 0, fx.width, fx.height);
   }
-
   function crumbs(x, y) {
     if (reduceMotion || parts.length > 160 || Math.random() < 0.45) return;
     parts.push({ x: x, y: y, vx: (Math.random() - 0.5) * 80, vy: -20 - Math.random() * 60, g: 700, age: 0, life: 0.7,
       size: 1.5 + Math.random() * 2.5, color: Math.random() < 0.5 ? (col.crust || "#d29a52") : (col.crustDark || "#a4692e"), shape: "dot", rot: 0, vr: 0 });
     run();
   }
-
   var FX = { big: 150, mid: 60, small: 24, miss: 0 };
   function celebrate(eff, color, rect) {
     var n = FX[eff] || 0;
@@ -1167,7 +963,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     }
     run();
   }
-
   function run() {
     if (running) return;
     running = true; lastT = performance.now();
@@ -1195,16 +990,41 @@ if (typeof module !== "undefined" && module.exports) { module.exports = ScratchL
     if (parts.length) requestAnimationFrame(tick);
     else { running = false; fctx.clearRect(0, 0, FW, FH); }
   }
-
-  /* ---------- 最初の画面 ---------- */
   var todays = limitOn ? L.parseRecord(store.get(), L.dayKey(new Date())) : null;
   if (todays) showResult(todays, true);
   else show("titleScreen");
-
-  /* ---------- 拡大・長押しメニューを防ぐ（スクロールは、カードの上以外では使える） ---------- */
   document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+})();
+</script>
+<script>
+(function () {
+  var OK = ["ryvona-works.github.io"];
+  function okHost(h) { h = String(h || ''); if (h.charAt(h.length - 1) === '.') h = h.slice(0, -1); return h === 'localhost' || h === '127.0.0.1' || OK.indexOf(h) >= 0; }
+  var allowed = location.protocol === 'file:' || okHost(location.hostname);
+  if (window.top !== window.self) {
+    try { if (!okHost(window.top.location.hostname)) allowed = false; } catch (e) { allowed = false; }
+  }
+  function credit() {
+    var t = document.body ? document.body.innerText || '' : '';
+    if (t.indexOf('Sample by Ryvona') >= 0) return;
+    var d = document.createElement('div');
+    d.textContent = 'Sample by Ryvona';
+    d.setAttribute('style', 'position:fixed;right:8px;bottom:6px;z-index:2147483647;font:12px sans-serif;color:#555;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;pointer-events:none');
+    document.body.appendChild(d);
+  }
+  function banner() {
+    if (allowed || document.getElementById('ryvona-guard')) return;
+    var b = document.createElement('div');
+    b.id = 'ryvona-guard';
+    b.textContent = 'このページは Ryvona の見本を無断で転載したものです。' + (OK[0] ? '本物は ' + OK[0] + ' で遊べます。' : '');
+    b.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2147483647;font:14px sans-serif;color:#fff;background:#b00020;padding:10px 12px;text-align:center');
+    document.body.appendChild(b);
+  }
+  function run() { credit(); banner(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  setInterval(run, 3000);
 })();
 </script>
 </body>
