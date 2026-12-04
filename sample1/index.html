@@ -1,126 +1,85 @@
+<!-- © 2026 Ryvona. このゲームは Ryvona の見本です。無断での転載・再配布・改変・販売を禁じます。 -->
 <!doctype html>
 <html lang="ja">
 <head>
+<meta name="copyright" content="© 2026 Ryvona. このゲームは Ryvona の見本です。無断での転載・再配布・改変・販売を禁じます。">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#777777">
 <title>ミニゲーム</title>
-
 <script id="game-config">
-/* =====================================================================
-   設定（ここを書き換えるだけで、別のお店・イベント用にできます）
-
-   この見本を別のお店に使うときに変える所：
-     1. shopName と eventName（店名とイベント名）
-     2. colors（色。カードを濃くするときは、下の色の説明の注意を読む）
-     3. art（スタート画面の星のマスコット。出さないときは "none"）
-     4. ranks の title と prize（ランクの見出しと景品）。景品の金額は、お店で上限を確認してもらう
-     5. texts の文（「星」「黒い雲」の呼び名など、変えたい物だけ）
-     6. storageKey（お店ごとに別の名前にする）
-     7. sampleNote を ""（空）にする。credit はお店の希望に合わせる
-     ※ 点数・時間・出てくる速さ（points、timeLimit、spawn、combo）と ranks の min は、難しさの調整なので、そのままにする
-     ※ ファイルの冒頭の <title> と theme-color も、お店の名前と色にしておく
-   ===================================================================== */
 const CONFIG = {
-  // ---- お店・イベントの名前 ----
-  shopName: "ほしのうたカフェ",        // 店名（画面の上に小さく表示）
-  eventName: "星あつめチャレンジ",    // イベント名（ゲームのタイトルとして大きく表示）
-
-  // ---- 色（"#rrggbb" の形で書きます） ----
+  shopName: "ほしのうたカフェ",
+  eventName: "星あつめチャレンジ",
   colors: {
-    main: "#cc3361",        // メインの色（スタートボタン、タイトル文字、景品の枠）
-    sub: "#6c63ff",         // サブの色（ゲージ、コンボ表示、文字の影）
-    bgTop: "#2b2a6b",       // 背景グラデーションの上の色
-    bgBottom: "#7a5cc7",    // 背景グラデーションの下の色
-    finalTop: "#5a1e4a",    // 残りわずかのときの背景（上）
-    finalBottom: "#ff7a59", // 残りわずかのときの背景（下）
-    finalOutline: "#ffffff", // 残りわずかのとき、星を見やすくする「ふち」の色（"" にすると、ふちなし）
-    gold: "#ffc400",        // 金の星の色
-    stars: ["#ff9fcb", "#7ee0c3", "#8ecbff", "#c9a7ff"], // ふつうの星の色（この中からランダム）
-    // カード（スタート画面・結果画面の白い板）の色。カードを濃くしたら、ink・inkSoft・minus を明るくして、文字が読めるようにする
-    // main（ボタン）や sub（店名の札）を明るい色にしたら、onColor を濃い色にする。札とボタンの両方で文字が読めるか確かめる
-    card: "#ffffff",        // カードの地の色（少し透けて見えます）
-    ink: "#2d2346",         // カードの上の文字の色
-    inkSoft: "#4a3f66",     // カードの上の注意書き（架空のお店の見本です など）の色
-    minus: "#5a4d7a",       // カードの上の、減点の数字（黒い雲の -30）の色
-    onBg: "#ffffff",        // 背景の上の文字（スコアなどの表示、credit）の色。背景を明るくしたら濃い色にする
-    onColor: "#ffffff"      // 色の付いたボタン・札（スタート、店名、景品）の上の文字の色
+    main: "#cc3361",
+    sub: "#6c63ff",
+    bgTop: "#2b2a6b",
+    bgBottom: "#7a5cc7",
+    finalTop: "#5a1e4a",
+    finalBottom: "#ff7a59",
+    finalOutline: "#ffffff",
+    gold: "#ffc400",
+    stars: ["#ff9fcb", "#7ee0c3", "#8ecbff", "#c9a7ff"],
+    card: "#ffffff",
+    ink: "#2d2346",
+    inkSoft: "#4a3f66",
+    minus: "#5a4d7a",
+    onBg: "#ffffff",
+    onColor: "#ffffff"
   },
-
-  // ---- スタート画面の絵 ----
-  // "star"（星のマスコット）か "none"（絵なし）。ほかの値のときは、絵なしになります
   art: "star",
-
-  // ---- 時間 ----
-  timeLimit: 30,     // 制限時間（秒）
-  finalSeconds: 5,   // 残り何秒から「ラストスパート」の演出にするか（0 で演出なし）
-
-  // ---- 点数（星と金の星を当てるとコンボが続きます。黒い雲は点数に関係なく、さわるとコンボが切れます） ----
+  timeLimit: 30,
+  finalSeconds: 5,
   points: {
-    star: 10,    // ふつうの星
-    gold: 50,    // 金の星
-    cloud: -30   // 黒い雲（減点。点数は 0 より下がりません。0 にすると点数は減らず、コンボが切れるだけになります）
+    star: 10,
+    gold: 50,
+    cloud: -30
   },
-
-  // ---- コンボ（続けて星を当てたときのボーナス） ----
   combo: {
-    step: 5,           // 何コンボごとに倍率が上がるか
-    bonus: 0.5,        // 1段階で上がる倍率（0.5 なら ×1 → ×1.5 → ×2 …）
-    maxMultiplier: 3   // 倍率の上限
+    step: 5,
+    bonus: 0.5,
+    maxMultiplier: 3
   },
-
-  // ---- 出てくる頻度と速さ ----
   spawn: {
-    interval: 0.36,       // 何秒ごとに1つ出るか（ふだん）
-    finalInterval: 0.3,   // 何秒ごとに1つ出るか（ラストスパート中）
-    life: 0.9,            // 1つが画面にいる時間（秒・ふだん）。短いほど難しい
-    finalLife: 0.75,      // 1つが画面にいる時間（秒・ラストスパート中）
-    speed: 30,            // 動く速さの最大（1秒に何ピクセル・ふだん）。速いほど狙いにくい
-    finalSpeed: 55,       // 動く速さの最大（1秒に何ピクセル・ラストスパート中）
-    maxOnScreen: 6,      // 同時に出ている数の上限
-    goldRate: 0.1,        // 金の星が出る割合（0.1 = 10%）
-    cloudRate: 0.2,       // 黒い雲が出る割合（0.2 = 20%）
-    // パソコン（マウス）で遊ぶときの手加減。指でタップするスマホより狙いにくいため、少しやさしくする
-    // lifeScale：画面にいる時間を何倍にするか、sizeScale：星の大きさを何倍にするか、speedScale：動く速さを何倍にするか。全部 1 にすると手加減なし
+    interval: 0.36,
+    finalInterval: 0.3,
+    life: 0.9,
+    finalLife: 0.75,
+    speed: 30,
+    finalSpeed: 55,
+    maxOnScreen: 6,
+    goldRate: 0.1,
+    cloudRate: 0.2,
     mouse: { lifeScale: 1.3, sizeScale: 1.15, speedScale: 0.8 }
   },
-
-  // ---- 景品ランク（min 点以上でそのランク。上から順に高いランクを書く） ----
-  // ※ 景品の金額には法律（景品表示法）の上限があります。景品はお店で上限を確認してから決めてください。
-  // 制限時間を変えたら min も見直す（目安：30秒で全部当てると約2600点。星の9割で約2000点、8割で約1100点、6割で約550点、5割で約400点）
-  // 一番下のランクの min は 0 にする（0点でも必ずどれかのランクになるように）
-  // rank は1〜2文字にする（丸いバッジの中に入る長さ）
   ranks: [
     { rank: "S", min: 2200, color: "#ffb800", title: "星の達人！",       prize: "ドリンク1杯 無料" },
     { rank: "A", min: 800,  color: "#cc3361", title: "すごい！",         prize: "ドリンク 100円引き" },
     { rank: "B", min: 400,  color: "#6c63ff", title: "いい感じ！",       prize: "クッキー1枚 プレゼント" },
     { rank: "C", min: 0,    color: "#3fb8a5", title: "ナイスチャレンジ！", prize: "オリジナルステッカー" }
   ],
-  prizeNote: "この画面をスタッフに見せてね",  // 景品の下に出す一文
-  // 見本の注意書き（スタート画面と、結果画面の景品の欄に出す）。実際のお店で使うときは "" にすると消えます
+  prizeNote: "この画面をスタッフに見せてね",
   sampleNote: "※ 架空のお店の見本です",
-
-  // ---- 画面の文 ----
-  // {time} は制限時間の数、{n} はコンボの数に置きかわります
   texts: {
-    rule: "{time}秒で 星をたくさんタップしよう！", // スタート画面の説明（{time} は太字で出ます）
+    rule: "{time}秒で 星をたくさんタップしよう！",
     ruleNote: "星を取りのがすと コンボが切れるよ",
-    legendStar: "星",                // スタート画面の、点数の説明の名前
+    legendStar: "星",
     legendGold: "金の星",
     legendCloud: "黒い雲",
-    start: "スタート",               // スタートボタン
-    bestLabel: "自己ベスト",         // スタート画面の「自己ベスト ○ 点」
+    start: "スタート",
+    bestLabel: "自己ベスト",
     pointUnit: "点",
-    hudScore: "スコア",              // 遊んでいる間の、上の表示
+    hudScore: "スコア",
     hudCombo: "コンボ",
     hudTime: "のこり",
     secUnit: "秒",
-    go: "スタート！",                // 画面の真ん中に大きく出る文
+    go: "スタート！",
     lastSpurt: "ラストスパート！",
     finish: "しゅうりょう！",
-    comboUp: "{n}コンボ！",          // コンボで倍率が上がったとき（後ろに「×1.5」などが付きます）
-    miss: "おしい！",                // 星を取りのがしたとき
-    resultTitle: "けっか発表",       // 結果画面
+    comboUp: "{n}コンボ！",
+    miss: "おしい！",
+    resultTitle: "けっか発表",
     newBest: "自己ベスト更新！",
     statBest: "自己ベスト",
     statCombo: "最大コンボ",
@@ -128,30 +87,20 @@ const CONFIG = {
     prizeLabel: "景品",
     retry: "もう一度あそぶ"
   },
-
-  // ---- その他 ----
-  credit: "Sample by Ryvona",                // 画面の隅に出す小さな文字
-  storageKey: "hoshinouta-cafe-time-attack-best" // 自己ベストを保存する名前（お店ごとに変える）
+  credit: "Sample by Ryvona",
+  storageKey: "hoshinouta-cafe-time-attack-best"
 };
 </script>
-
 <script id="game-logic">
-/* =====================================================================
-   ゲームの計算（画面に依存しない小さな関数。node でも試せます）
-   ===================================================================== */
 const GameLogic = (function () {
-  // 足りない入力や形の違う入力でも、例外を出さず、NaN も返さない
   function isObj(x) { return x !== null && typeof x === "object" && !Array.isArray(x); }
   function isNum(v) { return typeof v === "number" && isFinite(v); }
   function num(v, def) { return isNum(v) ? v : def; }
   function has(o, k) { return isObj(o) && Object.prototype.hasOwnProperty.call(o, k); }
-  // 状態を正しい形にそろえる（点数・コンボは 0 以上の数）
   function cleanState(state) {
     var st = isObj(state) ? state : {};
     return { score: Math.max(0, num(st.score, 0)), combo: Math.max(0, Math.floor(num(st.combo, 0))), maxCombo: Math.max(0, num(st.maxCombo, 0)) };
   }
-
-  // コンボ数から倍率を出す
   function comboMultiplier(combo, comboCfg) {
     if (!(combo > 0)) return 1;
     var cc = isObj(comboCfg) ? comboCfg : {};
@@ -162,8 +111,6 @@ const GameLogic = (function () {
     if (!(m >= 1)) m = 1;
     return Math.min(m, maxM);
   }
-
-  // ターゲットに当てたときの新しい状態を返す（元の state は変えない）
   function applyHit(state, type, cfg) {
     var st = cleanState(state);
     var pts = isObj(cfg) && isObj(cfg.points) ? cfg.points : {};
@@ -172,8 +119,6 @@ const GameLogic = (function () {
       return { score: st.score, combo: st.combo, maxCombo: st.maxCombo, gained: 0, multiplier: 1 };
     }
     if (type === "cloud" || base < 0) {
-      // 雲（または減点の物）：点数に関係なくコンボは切れる。点数は 0 より下がらない
-      // gained は実際に変わった点数（残り20点で -30 なら -20、0点なら 0）
       var score = Math.max(0, st.score + base);
       return { score: score, combo: 0, maxCombo: st.maxCombo, gained: score - st.score, multiplier: 1 };
     }
@@ -188,15 +133,10 @@ const GameLogic = (function () {
       multiplier: multiplier
     };
   }
-
-  // 星を取り逃したとき：コンボだけ切れる
   function applyMiss(state) {
     var st = cleanState(state);
     return { score: st.score, combo: 0, maxCombo: st.maxCombo, gained: 0, multiplier: 1 };
   }
-
-  // 点数からランクを決める（ranks の並び順に関係なく、min が高い順に判定）
-  // min が数でないランクは使わない。使えるランクが無ければ null
   function getRank(score, ranks) {
     if (!Array.isArray(ranks)) return null;
     var list = ranks.filter(function (r) { return isObj(r) && isNum(r.min); });
@@ -208,9 +148,6 @@ const GameLogic = (function () {
     }
     return sorted[sorted.length - 1];
   }
-
-  // 0 以上 1 未満の乱数 r から、出すターゲットの種類を決める
-  // r が数でない・範囲の外のときは、ふつうの星にする
   function pickType(r, spawnCfg) {
     if (typeof r !== "number" || !(r >= 0 && r < 1)) return "star";
     var sc = isObj(spawnCfg) ? spawnCfg : {};
@@ -219,25 +156,20 @@ const GameLogic = (function () {
     if (r < gold + cloud) return "cloud";
     return "star";
   }
-
-  // 設定を確かめる。間違いの説明（日本語の文）の配列を返す。空なら問題なし
   function checkConfig(cfg) {
     var errs = [];
     if (!isObj(cfg)) return ["CONFIG がありません（または形が違います）。"];
     function str(v, name, allowEmpty) {
       if (typeof v !== "string" || (!allowEmpty && v === "")) errs.push(name + "を \"…\" で囲んだ文字で書いてください。");
     }
-    // test：正しい値なら true を返す関数。hint：正しい値の説明
     function numOk(v, name, test, hint) {
       if (!isNum(v)) errs.push(name + "が数ではありません（\"\" で囲まずに、数だけを書いてください）。");
       else if (test && !test(v)) errs.push(name + "は " + hint + "にしてください（今は " + v + "）。");
     }
     var pos = function (v) { return v > 0; }, nonNeg = function (v) { return v >= 0; };
     var atLeast1 = function (v) { return v >= 1; }, rate = function (v) { return v >= 0 && v <= 1; };
-
     str(cfg.shopName, "shopName（店名）", true);
     str(cfg.eventName, "eventName（イベント名）", true);
-
     if (!isObj(cfg.colors)) errs.push("colors（色）が { … } の形になっていません。");
     else {
       ["main", "sub", "bgTop", "bgBottom", "finalTop", "finalBottom", "gold"].forEach(function (k) {
@@ -248,24 +180,20 @@ const GameLogic = (function () {
         if (cfg.colors[k] !== undefined) str(cfg.colors[k], "colors の " + k + "（色）", false);
       });
     }
-
     numOk(cfg.timeLimit, "timeLimit（制限時間）", pos, "0 より大きい数");
     numOk(cfg.finalSeconds, "finalSeconds（ラストスパートの秒数）", nonNeg, "0 以上");
-
     if (!isObj(cfg.points)) errs.push("points（点数）が { … } の形になっていません。");
     else {
       numOk(cfg.points.star, "points の star（星の点数）");
       numOk(cfg.points.gold, "points の gold（金の星の点数）");
       numOk(cfg.points.cloud, "points の cloud（黒い雲の点数）");
     }
-
     if (!isObj(cfg.combo)) errs.push("combo（コンボ）が { … } の形になっていません。");
     else {
       numOk(cfg.combo.step, "combo の step（何コンボごとか）", atLeast1, "1 以上");
       numOk(cfg.combo.bonus, "combo の bonus（上がる倍率）", nonNeg, "0 以上");
       numOk(cfg.combo.maxMultiplier, "combo の maxMultiplier（倍率の上限）", atLeast1, "1 以上");
     }
-
     if (!isObj(cfg.spawn)) errs.push("spawn（出てくる頻度と速さ）が { … } の形になっていません。");
     else {
       var sp = cfg.spawn;
@@ -282,7 +210,6 @@ const GameLogic = (function () {
         errs.push("spawn の goldRate と cloudRate の合計は 1 以下にしてください（今は " + (sp.goldRate + sp.cloudRate) + "）。");
       }
     }
-
     if (!Array.isArray(cfg.ranks) || !cfg.ranks.length) {
       errs.push("ranks（景品ランク）が1つもありません。少なくとも1つ書いてください。");
     } else {
@@ -296,7 +223,6 @@ const GameLogic = (function () {
         if (r.color !== undefined) str(r.color, at + "の color（色）", false);
       });
     }
-
     ["prizeNote", "sampleNote", "credit"].forEach(function (k) {
       if (cfg[k] !== undefined) str(cfg[k], k, true);
     });
@@ -304,18 +230,14 @@ const GameLogic = (function () {
     if (cfg.texts !== undefined && !isObj(cfg.texts)) errs.push("texts（画面の文）が { … } の形になっていません。");
     return errs;
   }
-
-  // 自己ベスト更新か
   function isNewBest(score, best) {
     return isNum(score) && score > 0 && score > num(best, 0);
   }
-
   return { comboMultiplier: comboMultiplier, applyHit: applyHit, applyMiss: applyMiss,
            getRank: getRank, pickType: pickType, isNewBest: isNewBest, checkConfig: checkConfig };
 })();
 if (typeof module !== "undefined" && module.exports) { module.exports = GameLogic; }
 </script>
-
 <style>
   :root {
     --main: #cc3361;
@@ -327,15 +249,15 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     --ink: #2d2346;
     --ink-soft: #4a3f66;
     --minus: #5a4d7a;
-    --card: #fff;      /* カードの地（94% で重ねて、少し透けさせる） */
-    --on-bg: #fff;     /* 背景の上の文字 */
-    --on-color: #fff;  /* 色の付いたボタン・札の上の文字 */
+    --card: #fff;
+    --on-bg: #fff;
+    --on-color: #fff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body {
     position: fixed; inset: 0;
-    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Meiryo", system-ui, sans-serif; /* 端末にある字体だけを使う（丸い字体を優先） */
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Meiryo", system-ui, sans-serif;
     color: var(--on-bg);
     background-color: var(--bg1);
     background-image: linear-gradient(180deg, var(--bg1), var(--bg2));
@@ -344,14 +266,12 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
   }
-  /* ラストスパート用の背景（重ねて透明度で切り替え） */
   body::before {
     content: ""; position: fixed; inset: 0; pointer-events: none;
     background: linear-gradient(180deg, var(--final1), var(--final2));
     opacity: 0; transition: opacity .9s ease;
   }
   body.final::before { opacity: 1; }
-
   #field { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; touch-action: none; }
   #flash {
     position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0;
@@ -359,8 +279,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     transition: opacity .35s ease;
   }
   #flash.on { opacity: 1; transition: none; }
-
-  /* ---------- 画面上部の表示（スコア・コンボ・時間） ---------- */
   #hud {
     position: fixed; left: 0; right: 0; top: 0; z-index: 5; pointer-events: none;
     padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 6px;
@@ -400,8 +318,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
   @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
   @keyframes tick { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
   @keyframes barPulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
-
-  /* ---------- 画面中央の大きな文字（3・2・1 など） ---------- */
   #banner { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
   #banner span {
     display: block; font-weight: 900; color: var(--on-bg); opacity: 0; white-space: nowrap;
@@ -425,8 +341,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     100% { opacity: 0; transform: scale(1.15); }
   }
   @keyframes fadeOnly { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
-
-  /* ---------- スタート画面・結果画面 ---------- */
   .screen {
     position: fixed; inset: 0; z-index: 10;
     display: flex; align-items: center; justify-content: center;
@@ -435,7 +349,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     transition: opacity .35s ease, visibility 0s linear .35s;
   }
   .screen.show { opacity: 1; visibility: visible; transition: opacity .35s ease; }
-  /* 消えていく途中の画面は、すぐに押せなくする（下の画面のボタンを押し抜けないように） */
   .screen:not(.show) { pointer-events: none; }
   .card {
     width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
@@ -445,18 +358,17 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     transform: translateY(24px) scale(.96); transition: transform .45s cubic-bezier(.2,1.4,.4,1);
   }
   .screen.show .card { transform: none; }
-  /* カードの中の左右の組（縦向きでは箱を作らず、今までどおり縦に並ぶ。横向きの画面だけ2列にする） */
   .card-a, .card-b { display: contents; }
   .pill {
     display: inline-block; background: var(--sub); color: var(--on-color);
     font-size: 13px; font-weight: 800; letter-spacing: .06em;
     padding: 4px 14px; border-radius: 99px;
-    word-break: keep-all; overflow-wrap: anywhere; /* 日本語の単語の途中で折り返さない */
+    word-break: keep-all; overflow-wrap: anywhere;
   }
   .mascot { width: 116px; height: 116px; margin: 10px auto 2px; animation: bob 2.4s ease-in-out infinite; }
   .mascot svg { width: 100%; height: 100%; overflow: visible; }
   @keyframes bob { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-8px) rotate(4deg); } }
-  .mascot[hidden] + h1 { margin-top: 10px; } /* 絵なし（art: "none"）のとき、店名の札と見出しの間をあける */
+  .mascot[hidden] + h1 { margin-top: 10px; }
   h1 {
     font-size: clamp(24px, 7.6vw, 36px); font-weight: 900; line-height: 1.15; color: var(--main);
     word-break: keep-all; overflow-wrap: anywhere;
@@ -492,8 +404,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
   @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
   .best-line { margin-top: 12px; font-size: 14px; font-weight: 800; opacity: .75; }
   .best-line span { font-variant-numeric: tabular-nums; }
-
-  /* 結果画面 */
   .result-title { font-size: 22px; font-weight: 900; margin: 8px 0 4px; letter-spacing: .1em; }
   .rank-wrap { position: relative; width: 128px; height: 128px; margin: 4px auto 4px; display: grid; place-items: center; }
   .rank-wrap::before {
@@ -532,26 +442,21 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     background: color-mix(in srgb, var(--main) 7%, var(--card));
   }
   .prize-label { display: inline-block; font-size: 12px; font-weight: 900; color: var(--on-color); background: var(--main); border-radius: 99px; padding: 2px 12px; }
-  /* 日本語の単語の途中で折り返さない（空白の所で折り返す。空白のない長い名前だけは途中で折り返す） */
   .prize-text { font-size: clamp(18px, 5.9vw, 22px); font-weight: 900; margin: 4px 0 2px; word-break: keep-all; overflow-wrap: anywhere; }
   .prize-note { font-size: 14px; font-weight: 800; color: var(--main); }
   .sample-note { font-size: 12px; font-weight: 800; line-height: 1.4; color: var(--ink-soft); }
   .prize .sample-note { margin-top: 3px; }
   .best-line + .sample-note { margin-top: 6px; }
-
-  /* 設定の間違いを知らせる画面（お店の人向け） */
   #errorScreen .card { text-align: left; }
   .err-title { font-size: 18px; font-weight: 900; line-height: 1.5; color: #b3261e; }
   .err-lead { margin: 8px 0 10px; font-size: 13px; font-weight: 800; line-height: 1.7; }
   .err-list { padding-left: 1.4em; font-size: 13px; font-weight: 700; line-height: 1.7; }
   .err-list li { margin-bottom: 4px; overflow-wrap: anywhere; }
-
   #credit {
     position: fixed; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); z-index: 20;
     font-size: 11px; font-weight: 800; letter-spacing: .04em; color: color-mix(in srgb, var(--on-bg) 75%, transparent);
     pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.3);
   }
-
   @media (max-height: 640px) {
     .mascot { width: 84px; height: 84px; margin-top: 4px; }
     .rank-wrap { width: 100px; height: 100px; }
@@ -560,8 +465,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     .legend { margin-bottom: 12px; }
     .big-btn { padding: 14px 10px; font-size: 23px; }
   }
-
-  /* 縦が短い画面：結果画面をスクロールなしで「もう一度あそぶ」まで見せるため、余白と文字を縮める */
   @media (max-height: 700px) {
     #resultScreen .card { padding: 16px 18px 18px; }
     .result-title { font-size: 19px; margin: 4px 0 2px; }
@@ -571,7 +474,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     .stats { margin: 6px 0 10px; }
     .prize { padding: 8px 10px 10px; margin-bottom: 14px; }
   }
-  /* さらに縦が短い画面（iPhone SE の Safari など） */
   @media (max-height: 600px) {
     #resultScreen .card { padding: 14px 16px 16px; }
     .result-title { font-size: 17px; margin: 2px 0 0; }
@@ -588,13 +490,10 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     .prize { padding: 6px 10px 8px; margin-bottom: 12px; }
     .prize-note { font-size: 13px; }
     #resultScreen .big-btn { padding: 12px 10px; font-size: 21px; }
-    /* スタート画面：見本の注意書きを足しても、スクロールなしで収まるように */
     .mascot { width: 76px; height: 76px; }
     .best-line { margin-top: 8px; }
     .best-line + .sample-note { margin-top: 2px; }
   }
-
-  /* 横向きで、縦が短い画面（スマホを横にしたとき）：カードを左右2列にして、ボタンと景品がスクロールなしで見えるようにする */
   @media (orientation: landscape) and (max-height: 520px) {
     .screen { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
     #titleScreen .card, #resultScreen .card {
@@ -626,21 +525,18 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     .prize-note { font-size: 13px; }
     #resultScreen .big-btn { padding: 11px 10px; font-size: 21px; }
   }
-
-  /* 動きを減らす設定の人向け */
   @media (prefers-reduced-motion: reduce) {
     .mascot, .big-btn.pulse, .rank-wrap::before, body.final #barFill, .new-best,
     .screen.show .rank-badge, .bump, .tick { animation: none !important; }
     #banner span.count, #banner span.msg, #banner span.finalmsg { animation-name: fadeOnly; }
     .card { transition: none; transform: none; }
-    #flash { display: none; } /* 雲に触れたときの赤い点滅を出さない */
+    #flash { display: none; }
   }
 </style>
 </head>
 <body>
   <canvas id="field" aria-label="ゲーム画面"></canvas>
   <div id="flash"></div>
-
   <header id="hud" class="off" aria-live="off">
     <div class="hud-row">
       <div class="hud-box"><span class="hud-label" id="hudScore"></span><span class="hud-val" id="score">0</span></div>
@@ -649,9 +545,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     </div>
     <div class="bar"><div id="barFill"></div></div>
   </header>
-
   <div id="banner" aria-live="assertive"></div>
-
   <section id="titleScreen" class="screen show" aria-label="スタート画面">
     <div class="card">
       <div class="card-a">
@@ -669,7 +563,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       </div>
     </div>
   </section>
-
   <section id="resultScreen" class="screen" aria-label="結果画面">
     <div class="card">
       <div class="card-a">
@@ -696,7 +589,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       </div>
     </div>
   </section>
-
   <section id="errorScreen" class="screen" aria-label="設定の間違い" role="alert">
     <div class="card">
       <p class="err-title">設定（CONFIG）に間違いがあるため、ゲームを始められません</p>
@@ -704,19 +596,14 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       <ul class="err-list" id="errList"></ul>
     </div>
   </section>
-
   <div id="credit"></div>
-
 <script id="game-main">
 (function () {
   "use strict";
   var C = (typeof CONFIG !== "undefined") ? CONFIG : null, L = GameLogic;
   var reduceMotion = false;
   try { reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
-
   var $ = function (id) { return document.getElementById(id); };
-
-  // 起動のときに設定を確かめる。間違いがあれば、何が違うかを画面に出して止める
   var problems = L.checkConfig(C);
   if (problems.length) {
     var list = $("errList");
@@ -726,18 +613,13 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     $("errorScreen").classList.add("show");
     return;
   }
-
-  // 画面の文（texts に無い物は、ここに書いた文を使う）
   var T = (C.texts && typeof C.texts === "object") ? C.texts : {};
   function txt(k, def) { return typeof T[k] === "string" ? T[k] : def; }
-  // {n} などを置きかえる（「$&」などが入っていても、そのまま入るように関数で渡す）
   function fill(s, map) {
     return String(s).replace(/\{(\w+)\}/g, function (m, k) {
       return Object.prototype.hasOwnProperty.call(map, k) ? String(map[k]) : m;
     });
   }
-
-  /* ---------- 設定を画面に反映 ---------- */
   var rootStyle = document.documentElement.style;
   rootStyle.setProperty("--main", C.colors.main);
   rootStyle.setProperty("--sub", C.colors.sub);
@@ -756,7 +638,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
   });
   $("credit").textContent = C.credit || "";
   $("prizeNote").textContent = C.prizeNote || "";
-  // スタート画面の説明（{time} の所は、制限時間を太字で出す）
   (function (el, tmpl) {
     el.textContent = "";
     tmpl.split("{time}").forEach(function (part, i) {
@@ -776,8 +657,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     $(id).textContent = C.sampleNote || "";
     $(id).hidden = !C.sampleNote;
   });
-
-  /* ---------- 絵（SVG）を作る ---------- */
   function starPoints(cx, cy, R, r) {
     var pts = [];
     for (var i = 0; i < 10; i++) {
@@ -816,7 +695,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       '<circle cx="41" cy="56" r="4.5" fill="#fff"/><circle cx="59" cy="56" r="4.5" fill="#fff"/>' +
       '<path d="M40 70 L45 66 L50 70 L55 66 L60 70" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
-  // スタート画面の絵（"star" のときだけ星のマスコットを出す）
   if (C.art === "star") $("mascot").innerHTML = starSVG(C.colors.gold, true);
   else $("mascot").hidden = true;
   function fmtPt(n) { return (n > 0 ? "+" : "") + n; }
@@ -829,8 +707,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     '<li><div class="ico">' + starSVG(C.colors.stars[0] || "#ff9fcb", false) + '</div>' + esc(txt("legendStar", "星")) + '<br><span class="pt">' + fmtPt(C.points.star) + '</span></li>' +
     '<li><div class="ico">' + starSVG(C.colors.gold, true) + '</div>' + esc(txt("legendGold", "金の星")) + '<br><span class="pt">' + fmtPt(C.points.gold) + '</span></li>' +
     '<li><div class="ico">' + cloudSVG() + '</div>' + esc(txt("legendCloud", "黒い雲")) + '<br><span class="pt' + (C.points.cloud < 0 ? ' minus' : '') + '">' + fmtPt(C.points.cloud) + '</span></li>';
-
-  /* ---------- 自己ベスト（使えない環境でも動くように） ---------- */
   function loadBest() {
     try {
       var n = parseInt(window.localStorage.getItem(C.storageKey), 10);
@@ -843,8 +719,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
   var best = loadBest();
   function fmt(n) { return Math.round(n).toLocaleString("ja-JP"); }
   $("titleBest").textContent = fmt(best);
-
-  /* ---------- キャンバス ---------- */
   var cv = $("field"), ctx = cv.getContext("2d");
   var W = 0, H = 0, DPR = 1, hudBottom = 100;
   function resize() {
@@ -853,16 +727,13 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     measureHud();
   }
-  // 上部表示の下端を測る（隠すときの上ずらしに左右されないよう、offset の値で測る）
   function measureHud() {
     var hud = $("hud");
     hudBottom = hud.offsetTop + hud.offsetHeight;
   }
   window.addEventListener("resize", resize);
   resize();
-
-  /* ---------- 状態 ---------- */
-  var phase = "title";          // title → countdown → play → finish → result
+  var phase = "title";
   var state = { score: 0, combo: 0, maxCombo: 0 };
   var hits = 0, timeLeft = C.timeLimit, isFinal = false;
   var cd = 0, cdShown = 0, spawnTimer = 0, clock = 0, shake = 0;
@@ -871,8 +742,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
   for (var i = 0; i < 46; i++) {
     ambient.push({ x: Math.random(), y: Math.random(), s: 0.8 + Math.random() * 1.8, ph: Math.random() * 6.3, sp: 1 + Math.random() * 2 });
   }
-
-  /* ---------- 表示の更新 ---------- */
   var elScore = $("score"), elCombo = $("combo"), elMult = $("mult"), elTime = $("time"), elBar = $("barFill"), elComboBox = $("comboBox");
   var shownTime = -1;
   function restartAnim(el, cls) {
@@ -896,7 +765,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     }
     elBar.style.transform = "scaleX(" + Math.max(0, timeLeft / C.timeLimit) + ")";
   }
-
   function showBanner(text, cls, ms) {
     var b = $("banner");
     b.textContent = "";
@@ -905,15 +773,12 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     s.style.setProperty("--dur", ms + "ms");
     b.appendChild(s);
   }
-
   function flashRed() {
-    if (reduceMotion) return; // 動きを減らす設定では、赤い点滅を出さない
+    if (reduceMotion) return;
     var f = $("flash");
     f.classList.add("on");
     setTimeout(function () { f.classList.remove("on"); }, 60);
   }
-
-  /* ---------- 流れ ---------- */
   function startGame() {
     state = { score: 0, combo: 0, maxCombo: 0 };
     hits = 0; timeLeft = C.timeLimit; isFinal = false; shownTime = -1;
@@ -927,7 +792,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     phase = "countdown"; cd = 3; cdShown = 0;
   }
   function startPlay() {
-    measureHud(); // フォントの読み込みが遅れても、プレイ開始の時点で測り直す
+    measureHud();
     phase = "play";
     spawnTimer = 0.2;
     showBanner(txt("go", "スタート！"), "msg", 750);
@@ -946,7 +811,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
   }
   function showResult() {
     phase = "result";
-    isFinal = false; // ラストスパートの状態を戻す（結果画面で背景のきらきらが速く落ち続けないように）
+    isFinal = false;
     var rank = L.getRank(state.score, C.ranks) || { rank: "-", color: C.colors.main, title: "", prize: "" };
     var isNew = L.isNewBest(state.score, best);
     if (isNew) { best = state.score; saveBest(best); }
@@ -964,7 +829,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     $("titleBest").textContent = fmt(best);
     countUp($("finalScore"), state.score);
     var btn = $("retryBtn");
-    btn.disabled = true; // 終わりぎわの連打で、すぐ次が始まらないように
+    btn.disabled = true;
     setTimeout(function () { btn.disabled = false; }, 700);
     rs.classList.add("show");
     celebrate(rank);
@@ -978,17 +843,13 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       if (k < 1) requestAnimationFrame(step);
     })(t0);
   }
-
   $("startBtn").addEventListener("click", function () { if (phase === "title") startGame(); });
   $("retryBtn").addEventListener("click", function () { if (phase === "result") startGame(); });
-
-  /* ---------- ターゲットを出す ---------- */
   function playArea() {
     var maxW = 760;
     var left = Math.max(8, (W - maxW) / 2), right = Math.min(W - 8, left + maxW);
     return { left: left, right: right, top: hudBottom + 8, bottom: H - 34 };
   }
-  // マウスで遊んでいるか（最初は端末の種類で決め、実際に押した道具で更新する）
   var usingMouse = false;
   try { usingMouse = window.matchMedia("(hover: hover) and (pointer: fine)").matches; } catch (e) {}
   function mouseAssist() {
@@ -1026,8 +887,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       leaving: false, leaveAge: 0
     });
   }
-
-  /* ---------- タップ ---------- */
   cv.addEventListener("pointerdown", function (e) {
     if (e.pointerType) usingMouse = (e.pointerType === "mouse");
     if (phase !== "play") return;
@@ -1041,7 +900,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     }
     rings.push({ x: x, y: y, age: 0, life: 0.3, color: "255,255,255", maxR: 20, w: 2 });
   }, { passive: false });
-
   function hitTarget(t, index) {
     var prevMult = L.comboMultiplier(state.combo, C.combo);
     var res = L.applyHit(state, t.type, C);
@@ -1061,14 +919,12 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       shake = 0.3;
       flashRed();
       burst(t.x, t.y, "#3b3550", 10);
-      // 実際に変わった点数だけを出す（0点のときや雲の点数が 0 のときは数字を出さない）
       if (res.gained !== 0) {
         floaters.push({ x: t.x, y: t.y - t.r * 0.4, text: fmtPt(res.gained), color: "#ff4d7d", size: 30, age: 0, life: 0.9 });
       }
     }
     renderScore(true);
   }
-
   function hexToRgb(hex) {
     var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
     return m ? parseInt(m[1], 16) + "," + parseInt(m[2], 16) + "," + parseInt(m[3], 16) : "255,255,255";
@@ -1094,8 +950,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
         rot: Math.random() * 6, vr: (Math.random() - 0.5) * 4 });
     }
   }
-
-  /* ---------- 毎フレームの処理 ---------- */
   function update(dt) {
     clock += dt;
     if (phase === "countdown") {
@@ -1116,7 +970,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
         renderTime();
       }
     }
-
     var a = playArea();
     for (var i = targets.length - 1; i >= 0; i--) {
       var t = targets[i];
@@ -1131,7 +984,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       }
       if (!t.leaving && t.age >= t.life) {
         t.leaving = true; t.leaveAge = 0;
-        // 星を取り逃したらコンボが切れる
         if (phase === "play" && t.type !== "cloud" && state.combo > 0) {
           var res = L.applyMiss(state);
           state = { score: res.score, combo: res.combo, maxCombo: res.maxCombo };
@@ -1152,15 +1004,12 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     for (i = rings.length - 1; i >= 0; i--) { rings[i].age += dt; if (rings[i].age >= rings[i].life) rings.splice(i, 1); }
     for (i = floaters.length - 1; i >= 0; i--) { floaters[i].age += dt; if (floaters[i].age >= floaters[i].life) floaters.splice(i, 1); }
     if (shake > 0) shake = Math.max(0, shake - dt);
-
     var fall = isFinal ? 0.12 : 0.012;
     if (!reduceMotion) for (i = 0; i < ambient.length; i++) {
       ambient[i].y += fall * dt * ambient[i].s;
       if (ambient[i].y > 1.02) { ambient[i].y = -0.02; ambient[i].x = Math.random(); }
     }
   }
-
-  /* ---------- 描画 ---------- */
   function easeOutBack(k) { var c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); }
   function traceStar(x, y, R, r) {
     ctx.beginPath();
@@ -1198,7 +1047,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     } else {
       ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, Math.PI * 2); ctx.fill();
     }
-    // ラストスパート中は背景が明るいオレンジになるので、暗い影と白いふちで星を浮き立たせる
     var outline = C.colors.finalOutline === undefined ? "#ffffff" : C.colors.finalOutline;
     if (isFinal && outline) {
       traceStar(0, R * 0.06, R, R * 0.5);
@@ -1247,19 +1095,15 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     ctx.lineWidth = R * 0.07;
     ctx.beginPath(); ctx.moveTo(-R * 0.2, R * 0.42); ctx.lineTo(-R * 0.1, R * 0.34); ctx.lineTo(0, R * 0.42); ctx.lineTo(R * 0.1, R * 0.34); ctx.lineTo(R * 0.2, R * 0.42); ctx.stroke();
   }
-
   function render() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
-
-    // 背景のきらきら
     for (var i = 0; i < ambient.length; i++) {
       var s = ambient[i];
       var al = reduceMotion ? 0.45 : 0.25 + 0.5 * (0.5 + 0.5 * Math.sin(clock * s.sp + s.ph));
       ctx.fillStyle = "rgba(255,255,255," + al.toFixed(3) + ")";
       ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.s, 0, Math.PI * 2); ctx.fill();
     }
-
     ctx.save();
     if (shake > 0 && !reduceMotion) {
       var k = shake / 0.3 * 10;
@@ -1269,7 +1113,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       var t = targets[i], sc = 1, alpha = 1;
       if (!reduceMotion) {
         sc = t.age < 0.28 ? easeOutBack(t.age / 0.28) : 1;
-        if (!t.leaving && t.life - t.age < 0.45) sc *= 1 + Math.sin(t.age * 38) * 0.05; // もうすぐ消える合図
+        if (!t.leaving && t.life - t.age < 0.45) sc *= 1 + Math.sin(t.age * 38) * 0.05;
       } else if (t.age < 0.15) alpha = t.age / 0.15;
       if (t.leaving) { var q = Math.max(0, 1 - t.leaveAge / 0.22); if (!reduceMotion) sc *= q; alpha *= q; }
       var R = t.r * sc;
@@ -1281,7 +1125,6 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       ctx.restore();
     }
     ctx.restore();
-
     for (i = 0; i < rings.length; i++) {
       var rg = rings[i], kk = rg.age / rg.life;
       ctx.strokeStyle = "rgba(" + rg.color + "," + (1 - kk).toFixed(3) + ")";
@@ -1311,25 +1154,51 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
       ctx.restore();
     }
   }
-
   var lastT = performance.now();
   function frame(now) {
     var dt = (now - lastT) / 1000; lastT = now;
     if (!(dt > 0)) dt = 0;
-    if (dt > 0.1) dt = 0.1; // タブを離れた間などに、時間が一気に進まないように
+    if (dt > 0.1) dt = 0.1;
     update(dt);
     render();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-
-  /* ---------- スクロール・拡大・長押しメニューを防ぐ ---------- */
   document.addEventListener("touchmove", function (e) {
     if (!(e.target.closest && e.target.closest(".card"))) e.preventDefault();
   }, { passive: false });
   document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+})();
+</script>
+<script>
+(function () {
+  var OK = ["ryvona-works.github.io"];
+  function okHost(h) { h = String(h || ''); if (h.charAt(h.length - 1) === '.') h = h.slice(0, -1); return h === 'localhost' || h === '127.0.0.1' || OK.indexOf(h) >= 0; }
+  var allowed = location.protocol === 'file:' || okHost(location.hostname);
+  if (window.top !== window.self) {
+    try { if (!okHost(window.top.location.hostname)) allowed = false; } catch (e) { allowed = false; }
+  }
+  function credit() {
+    var t = document.body ? document.body.innerText || '' : '';
+    if (t.indexOf('Sample by Ryvona') >= 0) return;
+    var d = document.createElement('div');
+    d.textContent = 'Sample by Ryvona';
+    d.setAttribute('style', 'position:fixed;right:8px;bottom:6px;z-index:2147483647;font:12px sans-serif;color:#555;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;pointer-events:none');
+    document.body.appendChild(d);
+  }
+  function banner() {
+    if (allowed || document.getElementById('ryvona-guard')) return;
+    var b = document.createElement('div');
+    b.id = 'ryvona-guard';
+    b.textContent = 'このページは Ryvona の見本を無断で転載したものです。' + (OK[0] ? '本物は ' + OK[0] + ' で遊べます。' : '');
+    b.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2147483647;font:14px sans-serif;color:#fff;background:#b00020;padding:10px 12px;text-align:center');
+    document.body.appendChild(b);
+  }
+  function run() { credit(); banner(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  setInterval(run, 3000);
 })();
 </script>
 </body>
