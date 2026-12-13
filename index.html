@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ryvona のミニゲーム見本</title>
+<meta name="description" content="スマホで遊べる、お店の販促用ミニゲームの見本です。店名と景品はすべて架空です。">
+<style>
+  :root {
+    --bg: #faf9f6;
+    --card: #ffffff;
+    --ink: #24242b;
+    --muted: #5d5d68;
+    --line: #e7e4dd;
+    --shadow: 0 1px 2px rgba(30, 28, 24, .05), 0 6px 20px rgba(30, 28, 24, .06);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.6;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 28px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
+  }
+  header { margin: 0 0 22px; }
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(22px, 6vw, 30px);
+    line-height: 1.3;
+    letter-spacing: .02em;
+  }
+  .lead { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 16px;
+    grid-template-columns: 1fr;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+  }
+  .band { display: block; height: 92px; }
+  .band svg { display: block; width: 100%; height: 100%; }
+  .body { padding: 14px 18px 18px; display: flex; flex-direction: column; flex: 1; }
+  .shop { margin: 0; font-size: 13px; color: var(--muted); }
+  h2 { margin: 2px 0 10px; font-size: 20px; line-height: 1.35; }
+  dl { margin: 0 0 16px; font-size: 14px; }
+  dt {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--tint);
+    color: var(--accent);
+  }
+  dd { margin: 4px 0 10px; }
+  dd:last-child { margin-bottom: 0; }
+  .play {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 48px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 16px;
+    text-decoration: none;
+  }
+  .play:hover { filter: brightness(1.08); }
+  .play:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  .c1 { --accent: #5a4bc2; --tint: #ecebfb; }
+  .c2 { --accent: #b9502b; --tint: #f8ece2; }
+  .c3 { --accent: #2f5d50; --tint: #e6ede3; }
+  .c4 { --accent: #c2335a; --tint: #fbe8ee; }
+
+  footer {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  footer p { margin: 0 0 2px; }
+
+  /* 横向きのスマホ・タブレット・PC：2列（見本が4本なので、3列だと1枚だけ余る。4列は幅が狭く、文の終わりの「。」だけが次の行に落ちた。2026-12-12 見本4を足した） */
+  @media (min-width: 760px) {
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .body { padding: 12px 14px 16px; }
+  }
+  @media (min-width: 900px) {
+    .wrap { padding-top: 48px; max-width: 880px; }
+    header { margin-bottom: 28px; }
+    .cards { gap: 20px; }
+    .body { padding: 14px 18px 18px; }
+  }
+  /* 背の低い画面（横向き）：飾りを薄く */
+  @media (max-height: 420px) {
+    .wrap { padding-top: 16px; }
+    header { margin-bottom: 14px; }
+    .band { height: 64px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .play { transition: filter .15s; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ryvona のミニゲーム見本</h1>
+    <p class="lead">スマホで遊べる、お店の販促用ミニゲームの見本です。店名と景品はすべて架空です。</p>
+  </header>
+
+  <ul class="cards">
+    <li class="card c1">
+      <span class="band" aria-hidden="true">
+        <svg viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2b2a6b"/>
+              <stop offset="1" stop-color="#7a5cc7"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="92" fill="url(#g1)"/>
+          <g fill="#ffc400"><path d="M200 22l5.9 12 13.1 1.9-9.5 9.3 2.2 13.1L200 52.1 188.3 58.3l2.2-13.1-9.5-9.3 13.1-1.9z"/></g>
+          <g fill="#ff9fcb"><path d="M120 50l3.5 7.1 7.8 1.1-5.6 5.5 1.3 7.8-7-3.7-7 3.7 1.3-7.8-5.6-5.5 7.8-1.1z"/></g>
+          <g fill="#8ecbff"><path d="M280 44l3.5 7.1 7.8 1.1-5.6 5.5 1.3 7.8-7-3.7-7 3.7 1.3-7.8-5.6-5.5 7.8-1.1z"/></g>
+          <g fill="#7ee0c3"><path d="M60 20l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></g>
+          <g fill="#c9a7ff"><path d="M345 18l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></g>
+          <g fill="#fff" opacity=".7"><circle cx="30" cy="62" r="1.5"/><circle cx="90" cy="30" r="1.2"/><circle cx="160" cy="16" r="1.4"/><circle cx="240" cy="74" r="1.2"/><circle cx="320" cy="76" r="1.5"/><circle cx="375" cy="56" r="1.2"/></g>
+        </svg>
+      </span>
+      <div class="body">
+        <p class="shop">ほしのうたカフェ（架空）</p>
+        <h2>星あつめチャレンジ</h2>
+        <dl>
+          <dt>遊び方</dt>
+          <dd>30秒のあいだ、出てくる星をタップして点数を集めます。</dd>
+          <dt>向いている使い方</dt>
+          <dd>店頭のイベントや、待ち時間の楽しみに。</dd>
+        </dl>
+        <a class="play" href="sample1/">遊んでみる <span aria-hidden="true">→</span></a>
+      </div>
+    </li>
+
+    <li class="card c2">
+      <span class="band" aria-hidden="true">
+        <svg viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice">
+          <rect width="400" height="92" fill="#f6eedf"/>
+          <g fill="#b9502b">
+            <rect x="0" y="0" width="400" height="22"/>
+          </g>
+          <g fill="#fffaf1">
+            <rect x="25" y="0" width="25" height="22"/><rect x="75" y="0" width="25" height="22"/><rect x="125" y="0" width="25" height="22"/><rect x="175" y="0" width="25" height="22"/><rect x="225" y="0" width="25" height="22"/><rect x="275" y="0" width="25" height="22"/><rect x="325" y="0" width="25" height="22"/><rect x="375" y="0" width="25" height="22"/>
+          </g>
+          <path d="M0 22 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0z" fill="#b9502b"/>
+          <g transform="translate(200 56)">
+            <ellipse cx="0" cy="0" rx="46" ry="18" fill="#d29a52"/>
+            <ellipse cx="0" cy="-3" rx="42" ry="13" fill="#e2b06a"/>
+            <path d="M-24 -8 q6 8 12 0 M-6 -9 q6 8 12 0 M12 -8 q6 8 12 0" stroke="#a4692e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          </g>
+          <g fill="#5f7d3a" opacity=".55"><circle cx="90" cy="66" r="4"/><circle cx="310" cy="66" r="4"/></g>
+        </svg>
+      </span>
+      <div class="body">
+        <p class="shop">パン工房 むぎとこね（架空）</p>
+        <h2>焼きたてスクラッチ</h2>
+        <dl>
+          <dt>遊び方</dt>
+          <dd>9マスから1つ選び、指でこすって景品を確かめます。</dd>
+          <dt>向いている使い方</dt>
+          <dd>来店の記念や、お会計のときのくじに。</dd>
+        </dl>
+        <a class="play" href="sample2/">遊んでみる <span aria-hidden="true">→</span></a>
+      </div>
+    </li>
+
+    <li class="card c3">
+      <span class="band" aria-hidden="true">
+        <svg viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice">
+          <rect width="400" height="92" fill="#e6ede3"/>
+          <g fill="#2f5d50" opacity=".22">
+            <path d="M40 80 q-8 -28 18 -44 q6 30 -18 44z"/>
+            <path d="M350 82 q-6 -30 22 -42 q2 30 -22 42z"/>
+            <path d="M92 24 q14 -12 30 -4 q-14 14 -30 4z"/>
+            <path d="M290 26 q12 -14 30 -8 q-12 16 -30 8z"/>
+          </g>
+          <g transform="translate(200 54)">
+            <path d="M-30 -14 h60 v6 a30 30 0 0 1 -60 0z" fill="#f7f8f2" stroke="#2f5d50" stroke-width="2.5"/>
+            <ellipse cx="0" cy="-12" rx="28" ry="4" fill="#b9d58a"/>
+            <path d="M30 -8 q14 0 12 10 q-2 8 -14 6" fill="none" stroke="#2f5d50" stroke-width="2.5"/>
+            <path d="M-8 -22 q-4 -6 0 -12 M6 -22 q-4 -6 0 -12" fill="none" stroke="#c99a3b" stroke-width="2" stroke-linecap="round"/>
+            <path d="M-40 26 h80" stroke="#2f5d50" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </span>
+      <div class="body">
+        <p class="shop">ハーブティーの店 そよぎ（架空）</p>
+        <h2>今日の一杯診断</h2>
+        <dl>
+          <dt>遊び方</dt>
+          <dd>6つの質問に答えると、今の気分に合う一杯をおすすめします。</dd>
+          <dt>向いている使い方</dt>
+          <dd>商品選びの案内や、おすすめの紹介に。</dd>
+        </dl>
+        <a class="play" href="sample3/">遊んでみる <span aria-hidden="true">→</span></a>
+      </div>
+    </li>
+
+    <li class="card c4">
+      <span class="band" aria-hidden="true">
+        <svg viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice">
+          <rect width="400" height="92" fill="#22204f"/>
+          <g fill="#fff" opacity=".55"><circle cx="40" cy="24" r="1.4"/><circle cx="96" cy="66" r="1.2"/><circle cx="318" cy="20" r="1.4"/><circle cx="364" cy="64" r="1.2"/></g>
+          <g transform="translate(200 50)">
+            <circle r="34" fill="#f3c21b"/>
+            <circle r="29" fill="#2e2b63"/>
+            <path d="M0 0 L0 -29 A29 29 0 0 1 25.1 -14.5z" fill="#f6c6d6"/>
+            <path d="M0 0 L25.1 -14.5 A29 29 0 0 1 25.1 14.5z" fill="#f5e6c8"/>
+            <path d="M0 0 L-25.1 14.5 A29 29 0 0 1 -25.1 -14.5z" fill="#5f57e6"/>
+            <path d="M0 0 L-25.1 -14.5 A29 29 0 0 1 -9 -27.6z" fill="#d97f3d"/>
+            <path d="M0 0 L-9 -27.6 A29 29 0 0 1 0 -29z" fill="#cc3460"/>
+            <circle r="7" fill="#f3c21b"/><circle r="3.5" fill="#2e2b63"/>
+            <path d="M-6 -40 h12 l-6 10z" fill="#f3c21b"/>
+          </g>
+        </svg>
+      </span>
+      <div class="body">
+        <p class="shop">ほしのうたカフェ（架空）</p>
+        <h2>ほしのうたルーレット</h2>
+        <dl>
+          <dt>遊び方</dt>
+          <dd>ボタンでルーレットを回し、止まった所の景品が当たります。</dd>
+          <dt>向いている使い方</dt>
+          <dd>お会計のときのくじや、イベントの抽選に。</dd>
+        </dl>
+        <a class="play" href="sample4/">遊んでみる <span aria-hidden="true">→</span></a>
+      </div>
+    </li>
+  </ul>
+
+  <footer>
+    <p>※ 掲載している店名・景品はすべて架空の見本です</p>
+    <p>Sample by Ryvona</p>
+  </footer>
+</div>
+</body>
+</html>
