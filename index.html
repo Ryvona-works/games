@@ -1,239 +1,1358 @@
-<!DOCTYPE html>
+<!-- © 2026 Ryvona. このゲームは Ryvona の見本です。無断での転載・再配布・改変・販売を禁じます。 -->
+<!doctype html>
 <html lang="ja">
 <head>
+<meta name="copyright" content="© 2026 Ryvona. このゲームは Ryvona の見本です。無断での転載・再配布・改変・販売を禁じます。">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ryvona のミニゲーム見本</title>
-<meta name="description" content="スマホで遊べる、お店の販促用ミニゲームの見本です。店名と景品はすべて架空です。">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1f1e4d">
+<title>ミニゲーム</title>
+<script id="game-config">
+const CONFIG = {
+  shopName: "ほしのうたカフェ",
+  eventName: "ほしのうたルーレット",
+  theme: {
+    night:  "#1f1e4d",
+    gold:   "#ffc400",
+    accent: "#cc3361",
+    paper:  "#efeaf4"
+  },
+  logo: { mark: "star", text: "" },
+  segments: [
+    { label: "ケーキ",    name: "本日のケーキ 1つプレゼント", note: "ショーケースから1つお選びください", rate: 5,  color: "#cc3361", effect: "big" },
+    { label: "ホイップ",  name: "ホイップの追加 無料",        note: "本日のご注文で使えます",           rate: 10, color: "#f5c9d6", effect: "small" },
+    { label: "ドリンク",  name: "ドリンク1杯 無料",           note: "Mサイズまでのドリンクが対象です",   rate: 20, color: "#f3e6c9", effect: "mid" },
+    { label: "はずれ",    name: "またのご来店をお待ちしています", note: "",                             rate: 40, color: "#2e2d5c", miss: true },
+    { label: "100円引き", name: "お会計から100円引き",        note: "本日のお会計で使えます",           rate: 10, color: "#5f57e8", effect: "small" },
+    { label: "焼き菓子",  name: "焼き菓子1枚 プレゼント",     note: "レジ横の焼き菓子からお選びください", rate: 15, color: "#d4803f", effect: "small" }
+  ],
+  spin: { seconds: 4.2, turns: 5,
+          zoom: { on: true, withinDeg: 4, scale: 2.3, seconds: 5.38 } },
+  bulbs: 24,
+  showRates: true,
+  dailyLimit: false,
+  confetti: true,
+  codeChars: "ACDEFGHJKMNPQRTUVWXY34679",
+  prizeNote: "この画面をスタッフに見せてね",
+  sampleNotice: "※ 架空のお店の見本です",
+  texts: {
+    lead: "ボタンか、円盤をはじいて回してね",
+    spin: "ルーレットを回す",
+    spinning: "回っています…",
+    stopHit: "「{label}」に止まりました！",
+    stopMiss: "「{label}」に止まりました",
+    rateNote: "※ 区切りの大きさが出やすさです",
+    rateHint: "（円盤の％のとおりに止まります）",
+    rateFormat: "{rate}%",
+    smallListHead: "円盤に入らない区切り",
+    smallItem: "{label} {rate}",
+    noteLimit: "※ 参加は1日1回まで",
+    noteMiss: "※ はずれもあります",
+    kickerBig: "大当たり",
+    kickerMid: "当たり",
+    kickerSmall: "当たり",
+    kickerMiss: "けっか",
+    toTicket: "スタッフに見せる券を出す",
+    retry: "もう一度回す",
+    back: "もどる",
+    backToResult: "けっかの画面にもどる",
+    ticketPrize: "景品",
+    metaTime: "日時",
+    metaCode: "確認番号",
+    limitDone: "参加は1日1回です。また明日どうぞ！",
+    limitRevisit: "今日はもう回しました。また明日どうぞ！"
+  },
+  credit: "Sample by Ryvona",
+  storageKey: "hoshinouta-roulette-today"
+};
+</script>
+<script id="game-logic">
+const RouletteLogic = (function () {
+  function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function list(segments) { return Array.isArray(segments) ? segments : []; }
+  function mod(a, n) { var r = a % n; return r < 0 ? r + n : r; }
+  function num(v, def) { return typeof v === "number" && isFinite(v) ? v : def; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function unit(r) { return typeof r === "number" && r >= 0 && r < 1 ? r : 0; }
+  var BORDER = 1.0;
+  var WINDUP = 0.12, AFTER = 0.3, AFTER_ZOOM = 0.9;
+  var SEC_MIN = 3, SEC_MAX = 4.25, JITTER = 0.3;
+  var ZOOM_SEC = 5.38, ZOOM_SEC_MIN = 4, ZOOM_SEC_MAX = 5.48;
+  var DEFAULT_CODE_CHARS = "ACDEFGHJKMNPQRTUVWXY34679";
+  function toRate(v) { return typeof v === "number" && isFinite(v) && v > 0 ? v : 0; }
+  function missIndex(segments) {
+    var s = list(segments);
+    for (var i = 0; i < s.length; i++) if (isObj(s[i]) && s[i].miss === true) return i;
+    return -1;
+  }
+  function segmentAngles(segments) {
+    var s = list(segments), sum = 0, i;
+    for (i = 0; i < s.length; i++) sum += toRate(isObj(s[i]) ? s[i].rate : 0);
+    var out = [], acc = 0;
+    if (!(sum > 0)) {
+      var whole = missIndex(s) >= 0 ? missIndex(s) : 0;
+      for (i = 0; i < s.length; i++) out.push({ index: i, start: i <= whole ? 0 : 360, end: i < whole ? 0 : 360 });
+      return out;
+    }
+    for (i = 0; i < s.length; i++) {
+      var w = toRate(isObj(s[i]) ? s[i].rate : 0);
+      var a0 = acc / sum * 360;
+      acc += w;
+      out.push({ index: i, start: a0, end: i === s.length - 1 ? 360 : acc / sum * 360 });
+    }
+    return out;
+  }
+  function indexAtAngle(angle, segments) {
+    var g = segmentAngles(segments), last = -1;
+    if (typeof angle !== "number" || !isFinite(angle)) angle = 0;
+    var a = mod(angle, 360);
+    for (var i = 0; i < g.length; i++) {
+      if (!(g[i].end > g[i].start)) continue;
+      last = g[i].index;
+      if (a < g[i].end) return g[i].index;
+    }
+    return last;
+  }
+  function pickStop(r, segments) {
+    var g = segmentAngles(segments), idx, a;
+    if (typeof r !== "number" || !(r >= 0 && r < 1)) {
+      var mi = missIndex(segments);
+      idx = mi >= 0 ? mi : indexAtAngle(0, segments);
+      var m = g[idx];
+      return { index: idx, angle: m ? mod((m.start + m.end) / 2, 360) : 0 };
+    }
+    a = r * 360;
+    idx = indexAtAngle(a, segments);
+    var seg = g[idx];
+    if (!seg) return { index: idx, angle: a };
+    if (seg.end - seg.start <= 2 * BORDER) a = (seg.start + seg.end) / 2;
+    else a = Math.min(Math.max(a, seg.start + BORDER), seg.end - BORDER);
+    return { index: idx, angle: a };
+  }
+  function toSpin(spin) {
+    var o = isObj(spin) ? spin : {}, z = isObj(o.zoom) ? o.zoom : {};
+    var within = num(z.withinDeg, 4);
+    if (!(within >= 2 && within <= 8)) within = 4;
+    return {
+      seconds: clamp(num(o.seconds, 4.2), SEC_MIN, SEC_MAX),
+      turns: clamp(Math.round(num(o.turns, 5)), 2, 10),
+      zoom: { on: o.zoom !== false && z.on !== false, withinDeg: within,
+              scale: clamp(num(z.scale, 2.3), 1.5, 3), seconds: clamp(num(z.seconds, ZOOM_SEC), ZOOM_SEC_MIN, ZOOM_SEC_MAX) }
+    };
+  }
+  function borderDistance(angle, segments) {
+    if (typeof angle !== "number" || !isFinite(angle)) return Infinity;
+    var g = segmentAngles(segments), a = mod(angle, 360), i = indexAtAngle(a, segments), seg = g[i];
+    if (!seg || seg.end - seg.start >= 360 - 1e-9) return Infinity;
+    return Math.max(0, Math.min(a - seg.start, seg.end - a));
+  }
+  function zoomAt(angle, segments, withinDeg) {
+    var w = typeof withinDeg === "number" && withinDeg >= 2 && withinDeg <= 8 ? withinDeg : 4;
+    return borderDistance(angle, segments) <= w + 1e-9;
+  }
+  function spinPlan(spin, r1, r2, zoom) {
+    var s = toSpin(spin), z = zoom === true && s.zoom.on;
+    var sec = z ? s.zoom.seconds : s.seconds + JITTER * unit(r1);
+    var after = z ? AFTER_ZOOM : AFTER;
+    return { zoom: z, seconds: sec, turns: s.turns + Math.min(2, Math.floor(unit(r2) * 3)),
+             windup: WINDUP, after: after, total: WINDUP + sec + after };
+  }
+  function rotationAt(plan, from, to, ms) {
+    var p = isObj(plan) ? plan : {};
+    from = num(from, 0); to = num(to, from);
+    if (to < from) to = from;
+    var t = num(ms, 0) / 1000 - num(p.windup, WINDUP);
+    if (!(t > 0)) return from;
+    var sec = num(p.seconds, 0);
+    if (!(sec > 0)) return to;
+    var k = Math.min(1, t / sec);
+    var e = p.zoom === true ? 1 - Math.pow(1 - k, 4) : 1 - Math.pow(1 - k, 3);
+    return from + (to - from) * e;
+  }
+  function stopRotation(current, angle, turns) {
+    current = num(current, 0);
+    angle = num(angle, 0);
+    turns = typeof turns === "number" && isFinite(turns) ? Math.max(0, Math.round(turns)) : 0;
+    return current + turns * 360 + mod(-angle - current, 360);
+  }
+  function segmentAt(rotation, segments) {
+    if (typeof rotation !== "number" || !isFinite(rotation)) rotation = 0;
+    return indexAtAngle(mod(-rotation, 360), segments);
+  }
+  function formatRate(v) {
+    var n = toRate(v);
+    if (n > 0 && n < 0.1) return "0.1未満";
+    return String(Math.round(n * 10) / 10);
+  }
+  function parseHex(h) {
+    var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(typeof h === "string" ? h.trim() : "");
+    if (!m) return null;
+    var s = m[1];
+    if (s.length === 3) s = s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+    var v = parseInt(s, 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+  function toHex(c) { return "#" + c.map(function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join(""); }
+  function mix(a, b, p) {
+    var A = parseHex(a), B = parseHex(b);
+    if (!A || !B) return null;
+    return toHex([0, 1, 2].map(function (i) { return Math.round(A[i] * p + B[i] * (1 - p)); }));
+  }
+  function luminance(hex) {
+    var c = parseHex(hex);
+    if (!c) return 0;
+    var l = c.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  }
+  function contrast(a, b) { var x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function textOn(bg, dark) {
+    var light = "#ffffff";
+    if (!parseHex(dark)) dark = "#000000";
+    if (!parseHex(bg)) return { color: light, outline: dark, ratio: 0 };
+    var cd = contrast(bg, dark), cl = contrast(bg, light);
+    var color = cd >= cl ? dark : light, best = Math.max(cd, cl);
+    return { color: color, outline: best < 4.5 ? (color === dark ? light : dark) : "", ratio: best };
+  }
+  function themeColors(theme) {
+    var t = isObj(theme) ? theme : {};
+    var n = t.night, g = t.gold, a = t.accent, p = t.paper;
+    if (!parseHex(n) || !parseHex(g) || !parseHex(a) || !parseHex(p)) return null;
+    n = mix(n, n, 1); g = mix(g, g, 1); a = mix(a, a, 1); p = mix(p, p, 1);
+    return {
+      "night": n, "gold": g, "accent": a, "paper": p,
+      "night-deep": mix(n, "#000000", 0.70),
+      "brass-dark": mix(g, "#3a2600", 0.55),
+      "brass-light": mix(g, "#ffffff", 0.45),
+      "bulb-on": mix(g, "#ffffff", 0.25),
+      "bulb-off": mix(g, "#3a2600", 0.45),
+      "paper-edge": mix(p, n, 0.82),
+      "ink-soft": mix(n, p, 0.80),
+      "paper-soft": mix(p, n, 0.78),
+      "accent-dark": mix(a, "#000000", 0.85),
+      "dash": mix(n, p, 0.35),
+      "rule": mix(n, p, 0.20),
+      "codebg": mix(p, n, 0.85)
+    };
+  }
+  function effectOf(seg) {
+    var e = isObj(seg) ? seg.effect : null;
+    return e === "big" || e === "mid" || e === "small" ? e : "small";
+  }
+  function checkConfig(cfg) {
+    var errs = [];
+    if (!isObj(cfg)) return ["設定（CONFIG）がありません。形が違います。"];
+    if (!isObj(cfg.theme)) errs.push("設定の theme（店の色）がありません。{ night, gold, accent, paper } の4色を書いてください。");
+    else ["night", "gold", "accent", "paper"].forEach(function (k) {
+      if (!parseHex(cfg.theme[k])) errs.push("設定の theme の " + k + "（色）が違います。\"#rrggbb\" の形で書いてください。");
+    });
+    var s = cfg.segments;
+    if (!Array.isArray(s)) {
+      errs.push("設定の segments（区切り）が違います。[ … ] の中に6つ書いてください。");
+      return errs;
+    }
+    if (s.length !== 6) errs.push("設定の segments（区切り）の数が違います。6つにしてください（今は " + s.length + " 個）。");
+    var sum = 0, ratesOk = s.length > 0, misses = 0;
+    s.forEach(function (g, i) {
+      var at = "設定の segments の " + (i + 1) + " 番目";
+      if (!isObj(g)) { errs.push(at + "が違います。{ … } の形で書いてください。"); ratesOk = false; return; }
+      if (typeof g.label !== "string" || g.label.trim() === "") errs.push(at + "の label（円盤の文字）がありません。");
+      if (typeof g.name !== "string" || g.name.trim() === "") errs.push(at + "の name（景品の名前）がありません。");
+      if (!parseHex(g.color)) errs.push(at + "の color（区切りの色）が違います。\"#rrggbb\" の形で書いてください。");
+      if (typeof g.rate !== "number" || !isFinite(g.rate)) { errs.push(at + "の rate（出やすさ）が数ではありません。"); ratesOk = false; }
+      else if (g.rate < 0) { errs.push(at + "の rate（出やすさ）が0より小さいです。"); ratesOk = false; }
+      else {
+        if (g.rate === 0) errs.push(at + "の rate（出やすさ）が0です。0より大きい数にしてください（0の区切りは円盤に出ません）。");
+        sum += g.rate;
+      }
+      if (g.miss === true) misses++;
+    });
+    if (ratesOk && Math.abs(sum - 100) > 1e-6) errs.push("設定の rate（出やすさ）の合計が違います。6つの合計を100にしてください（今は " + (Math.round(sum * 1000) / 1000) + "）。");
+    if (s.length && misses !== 1) errs.push("設定の miss（はずれ）の数が違います。ちょうど1つの区切りに miss: true を付けてください（今は " + misses + " 個）。");
+    if (cfg.texts !== undefined && !isObj(cfg.texts)) errs.push("設定の texts（画面の文）が違います。{ … } の形で書いてください。");
+    if (cfg.spin !== undefined && !isObj(cfg.spin)) errs.push("設定の spin（回り方）が違います。{ … } の形で書いてください。");
+    return errs;
+  }
+  function codeChars(chars) {
+    var s = typeof chars === "string" ? chars : "", out = "";
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (/\s/.test(ch) || "0O1ILoil".indexOf(ch) >= 0 || out.indexOf(ch) >= 0) continue;
+      out += ch;
+    }
+    return out.length >= 10 ? out : DEFAULT_CODE_CHARS;
+  }
+  function makeCode(randU32, len, chars) {
+    var cs = codeChars(chars), n = cs.length, block = Math.floor(4294967296 / n), lim = block * n, s = "";
+    len = typeof len === "number" && len >= 1 && len <= 32 ? Math.floor(len) : 6;
+    for (var i = 0; i < len; i++) {
+      var v = -1;
+      for (var t = 0; t < 64 && v < 0; t++) {
+        var x;
+        try { x = typeof randU32 === "function" ? randU32() : NaN; } catch (e) { x = NaN; }
+        if (typeof x === "number" && x >= 0 && x < lim && x === Math.floor(x)) v = x;
+      }
+      if (v < 0) v = 0;
+      s += cs.charAt(Math.floor(v / block));
+    }
+    return s;
+  }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function formatDateTime(d) {
+    return d.getFullYear() + "/" + pad2(d.getMonth() + 1) + "/" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+  function parseRecord(raw, today) {
+    if (typeof raw !== "string" || !raw) return null;
+    var rec;
+    try { rec = JSON.parse(raw); } catch (e) { return null; }
+    if (!isObj(rec)) return null;
+    if (rec.day !== today || typeof rec.name !== "string" || typeof rec.code !== "string" || !isFinite(rec.at)) return null;
+    return rec;
+  }
+  return { BORDER: BORDER, WINDUP: WINDUP, missIndex: missIndex, segmentAngles: segmentAngles, indexAtAngle: indexAtAngle,
+           pickStop: pickStop, toSpin: toSpin, borderDistance: borderDistance, zoomAt: zoomAt, spinPlan: spinPlan,
+           rotationAt: rotationAt, stopRotation: stopRotation, segmentAt: segmentAt, formatRate: formatRate,
+           parseHex: parseHex, mix: mix, contrast: contrast, textOn: textOn, themeColors: themeColors, effectOf: effectOf,
+           checkConfig: checkConfig, codeChars: codeChars, makeCode: makeCode, dayKey: dayKey, formatDateTime: formatDateTime,
+           parseRecord: parseRecord };
+})();
+if (typeof module !== "undefined" && module.exports) { module.exports = RouletteLogic; }
+</script>
 <style>
   :root {
-    --bg: #faf9f6;
-    --card: #ffffff;
-    --ink: #24242b;
-    --muted: #5d5d68;
-    --line: #e7e4dd;
-    --shadow: 0 1px 2px rgba(30, 28, 24, .05), 0 6px 20px rgba(30, 28, 24, .06);
+    --font: "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    --mono: ui-monospace, "Menlo", "Consolas", monospace;
   }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
-    line-height: 1.6;
-    word-break: keep-all;
-    overflow-wrap: anywhere;
+    position: fixed; inset: 0;
+    font-family: var(--font); font-feature-settings: "palt" 1; -webkit-font-smoothing: antialiased;
+    color: var(--paper, #fff); background: var(--night, #000);
+    touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  .wrap {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 28px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
+  .L { font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: .02em; }
+  .M { font-size: 16px; font-weight: 700; line-height: 1.45; }
+  .S { font-size: 12px; font-weight: 400; line-height: 1.5; }
+  .wrap { word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  .screen {
+    position: fixed; inset: 0; z-index: 10;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    opacity: 0; visibility: hidden;
+    transition: opacity .3s ease, visibility 0s linear .3s;
   }
-  header { margin: 0 0 22px; }
-  h1 {
-    margin: 0 0 6px;
-    font-size: clamp(22px, 6vw, 30px);
-    line-height: 1.3;
-    letter-spacing: .02em;
+  .screen.show { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+  .screen:not(.show) { pointer-events: none; }
+  .screen.zooming { overflow: hidden; }
+  .sheet { position: relative; width: 100%; min-height: 100%; overflow: hidden; }
+  .cam { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+  .abs { position: absolute; }
+  .counter {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: var(--paper); border-top: 6px solid var(--brass-dark);
+    box-shadow: inset 0 10px 0 var(--paper-edge);
   }
-  .lead { margin: 0; color: var(--muted); font-size: 15px; }
-
-  .cards {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 16px;
-    grid-template-columns: 1fr;
+  .logo { display: flex; align-items: center; gap: 8px; color: var(--paper); }
+  .logo .mk { width: 16px; height: 16px; flex: none; display: block; }
+  .logo .mk.ini {
+    border-radius: 50%; background: var(--gold); color: var(--night);
+    font-size: 12px; font-weight: 700; line-height: 16px; text-align: center;
   }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: var(--shadow);
-    display: flex;
-    flex-direction: column;
+  .logo .lt { letter-spacing: .12em; }
+  .land #spinHead .lt, .land #resLogo .lt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .title { margin-top: 8px; color: var(--paper); }
+  .lead { margin-top: 8px; color: var(--paper-soft); }
+  .lead.M { font-weight: 400; }
+  .wheel { position: absolute; touch-action: none; }
+  .wheel > svg, .wheel .disc-clip, .wheel .hub { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+  .wheel .disc-clip { border-radius: 50%; overflow: hidden; }
+  .wheel .disc { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: transform; }
+  .wheel .disc svg { display: block; width: 100%; height: 100%; }
+  .wheel .stand { position: absolute; overflow: visible; }
+  .wheel .ptr { position: absolute; pointer-events: none; }
+  .wheel .ptr svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  #wheelBox { cursor: grab; }
+  .btn {
+    display: block; width: 100%; height: 54px; padding: 0 16px; border: 0; border-radius: 10px; cursor: pointer;
+    font-family: var(--font); font-size: 16px; font-weight: 700; letter-spacing: .08em; line-height: 1.45;
+    background: var(--accent); color: var(--on-accent);
+    box-shadow: 0 4px 0 var(--accent-dark);
+    touch-action: manipulation;
+    word-break: keep-all; overflow-wrap: anywhere;
   }
-  .band { display: block; height: 92px; }
-  .band svg { display: block; width: 100%; height: 100%; }
-  .body { padding: 14px 18px 18px; display: flex; flex-direction: column; flex: 1; }
-  .shop { margin: 0; font-size: 13px; color: var(--muted); }
-  h2 { margin: 2px 0 10px; font-size: 20px; line-height: 1.35; }
-  dl { margin: 0 0 16px; font-size: 14px; }
-  dt {
-    display: inline-block;
-    font-size: 12px;
-    font-weight: 700;
-    padding: 1px 8px;
-    border-radius: 999px;
-    background: var(--tint);
-    color: var(--accent);
+  .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--accent-dark); }
+  .btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+  .btn:disabled { cursor: default; }
+  .btn.locked { opacity: .5; }
+  .btn.dark { background: var(--night); color: var(--paper); box-shadow: 0 4px 0 var(--night-deep); }
+  .btn.sub { height: 46px; background: transparent; color: var(--paper); box-shadow: inset 0 0 0 2px var(--paper-soft); }
+  .btn.sub.on-paper { color: var(--night); box-shadow: inset 0 0 0 2px var(--ink-soft); }
+  .btn.short { height: 46px; }
+  .notes { color: var(--ink-soft); }
+  .notes.on-night { color: var(--paper-soft); }
+  .smalllist { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: var(--night); }
+  .smalllist.on-night { color: var(--paper); }
+  .smalllist .chip { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .smalllist b { font-weight: 700; }
+  .kicker { letter-spacing: .2em; }
+  .kicker.k-big, .kicker.k-mid { color: var(--accent-dark); }
+  .kicker.k-small, .kicker.k-miss { color: var(--ink-soft); }
+  .prize { margin-top: 12px; color: var(--night); }
+  .pnote { margin-top: 8px; color: var(--ink-soft); font-weight: 400; }
+  .fake { margin-top: 4px; color: var(--ink-soft); }
+  .rmsg { margin-top: 8px; color: var(--night); }
+  .rbtns .btn + .btn { margin-top: 12px; }
+  .land .kicker.k-big, .land .kicker.k-mid { color: var(--paper); }
+  .land .kicker.k-small, .land .kicker.k-miss { color: var(--paper-soft); }
+  .land .prize { margin-top: 8px; color: var(--paper); }
+  .land .fake, .land .rmsg { color: var(--paper-soft); }
+  .land .rbtns .btn + .btn { margin-top: 8px; }
+  .land .kicker { margin-top: 8px; }
+  .confetti { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; overflow: hidden; }
+  .confetti i { position: absolute; border-radius: 1px; animation: fall var(--d) cubic-bezier(.3, .6, .4, 1) var(--dl) both; }
+  @keyframes fall { from { transform: translateY(var(--fy)) rotate(var(--r0)); } to { transform: translateY(0) rotate(var(--r)); } }
+  .play .rin { animation: slideL .3s ease-out .2s both; }
+  .play .rup { animation: slideU .3s ease-out .2s both; }
+  @keyframes slideL { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+  @keyframes slideU { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .tk-wrap { padding: 24px 20px; }
+  .tall .tk-wrap { padding-top: 40px; }
+  .tk-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--paper); }
+  .tk-top .btn { display: none; }
+  .tk-msg { margin-top: 4px; color: var(--paper-soft); }
+  .ticket { position: relative; margin-top: 16px; background: var(--paper); color: var(--night); border-radius: 6px; }
+  .stub {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    height: 60px; padding: 0 20px; border-radius: 6px 6px 0 0;
+    background: var(--accent); color: var(--on-accent);
   }
-  dd { margin: 4px 0 10px; }
-  dd:last-child { margin-bottom: 0; }
-  .play {
-    margin-top: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 48px;
-    padding: 10px 16px;
-    border-radius: 12px;
-    background: var(--accent);
-    color: #fff;
-    font-weight: 700;
-    font-size: 16px;
-    text-decoration: none;
+  .stub .logo { color: var(--on-accent); min-width: 0; }
+  .stub .tk-kick { font-weight: 700; letter-spacing: .2em; flex: none; }
+  .tk-cut { position: absolute; left: 16px; right: 16px; top: 60px; border-top: 2px dashed var(--dash); }
+  .notch { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--night); }
+  .notch.n1 { left: -11px; top: 49px; }
+  .notch.n2 { right: -11px; top: 49px; }
+  .tk-body { padding: 24px; }
+  .narrow .tk-body { padding: 24px 20px; }
+  .lbl { font-size: 12px; font-weight: 400; line-height: 1.5; letter-spacing: .1em; color: var(--ink-soft); }
+  .tk-name { margin-top: 4px; }
+  .tk-fake { margin-top: 4px; color: var(--night); }
+  .tk-time { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  .when { margin-top: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tk-code { margin-top: 16px; }
+  .code { display: flex; gap: 8px; margin-top: 8px; }
+  .code span {
+    flex: 0 1 38px; min-width: 0; height: 46px; display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 28px; font-weight: 700; line-height: 1; color: var(--night);
+    background: var(--codebg); border-bottom: 3px solid var(--night); border-radius: 4px 4px 0 0;
   }
-  .play:hover { filter: brightness(1.08); }
-  .play:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-
-  .c1 { --accent: #5a4bc2; --tint: #ecebfb; }
-  .c2 { --accent: #b9502b; --tint: #f8ece2; }
-  .c3 { --accent: #2f5d50; --tint: #e6ede3; }
-
-  footer {
-    margin-top: 24px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
-    font-size: 12px;
-    color: var(--muted);
+  .tk-back { margin-top: 24px; }
+  .land .tk-wrap { padding: 12px 20px 24px; }
+  .land .tk-top .btn { display: block; width: auto; flex: none; }
+  .land .tk-back { display: none; }
+  .land .ticket { display: flex; margin-top: 8px; }
+  .land .stub {
+    flex: none; flex-direction: column; justify-content: center; gap: 8px;
+    width: 92px; height: auto; padding: 16px 0; border-radius: 6px 0 0 6px;
   }
-  footer p { margin: 0 0 2px; }
-
-  /* 横向きのスマホ・タブレット・PC：3列（2列だと1枚だけ余るので使わない） */
-  @media (min-width: 760px) {
-    .cards { grid-template-columns: repeat(3, 1fr); }
-    .body { padding: 12px 14px 16px; }
-  }
-  @media (min-width: 900px) {
-    .wrap { padding-top: 48px; }
-    header { margin-bottom: 28px; }
-    .cards { gap: 20px; }
-    .body { padding: 14px 18px 18px; }
-  }
-  /* 背の低い画面（横向き）：飾りを薄く */
-  @media (max-height: 420px) {
-    .wrap { padding-top: 16px; }
-    header { margin-bottom: 14px; }
-    .band { height: 64px; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .play { transition: filter .15s; }
+  .land .stub .logo { flex-direction: column; }
+  .land .stub .lt { writing-mode: vertical-rl; letter-spacing: .18em; }
+  .land .stub .tk-kick { display: none; }
+  .land .tk-cut { left: 92px; right: auto; top: 12px; bottom: 12px; border-top: 0; border-left: 2px dashed var(--dash); }
+  .land .notch.n1 { left: 81px; top: -11px; }
+  .land .notch.n2 { left: 81px; right: auto; top: auto; bottom: -11px; }
+  .land .tk-body { flex: 1; min-width: 0; padding: 16px 24px; }
+  .land .tk-row { display: flex; align-items: center; gap: 8px; }
+  .land .tk-row .lbl { flex: none; width: 64px; }
+  .land .tk-time { margin-top: 8px; padding-top: 8px; }
+  .land .when { margin-top: 0; }
+  .land .tk-code { margin-top: 8px; }
+  .land .code { margin-top: 0; }
+  .land .code span { flex: 0 0 34px; height: 42px; }
+  .tk-kick2 { display: none; }
+  .land .tk-kick2 { display: inline; color: var(--accent-dark); margin-left: 8px; }
+  #errorScreen { background: #fff; color: #000; }
+  .e-box { padding: 24px 20px; }
+  .e-lead { margin-top: 8px; }
+  .e-list { margin-top: 12px; padding-left: 20px; }
+  .e-list li { margin-bottom: 4px; overflow-wrap: anywhere; }
+  #credit { position: fixed; right: 12px; bottom: 8px; z-index: 40; pointer-events: none; color: var(--ink-soft); }
+  #credit.on-night { color: var(--paper-soft); }
+  #credit.left { right: auto; left: 12px; }
+  #credit.top { bottom: auto; top: 8px; }
+  .zoom-on #credit { visibility: hidden; }
+  .measure { position: absolute; left: 0; top: 0; width: 10px; height: 10px; visibility: hidden; overflow: visible; }
+  @media (prefers-reduced-motion: reduce) {
+    .play .rin, .play .rup, .confetti i { animation: none !important; }
+    .btn:active:not(:disabled) { transform: none; }
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Ryvona のミニゲーム見本</h1>
-    <p class="lead">スマホで遊べる、お店の販促用ミニゲームの見本です。店名と景品はすべて架空です。</p>
-  </header>
-
-  <ul class="cards">
-    <li class="card c1">
-      <span class="band" aria-hidden="true">
-        <svg viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#2b2a6b"/>
-              <stop offset="1" stop-color="#7a5cc7"/>
-            </linearGradient>
-          </defs>
-          <rect width="400" height="92" fill="url(#g1)"/>
-          <g fill="#ffc400"><path d="M200 22l5.9 12 13.1 1.9-9.5 9.3 2.2 13.1L200 52.1 188.3 58.3l2.2-13.1-9.5-9.3 13.1-1.9z"/></g>
-          <g fill="#ff9fcb"><path d="M120 50l3.5 7.1 7.8 1.1-5.6 5.5 1.3 7.8-7-3.7-7 3.7 1.3-7.8-5.6-5.5 7.8-1.1z"/></g>
-          <g fill="#8ecbff"><path d="M280 44l3.5 7.1 7.8 1.1-5.6 5.5 1.3 7.8-7-3.7-7 3.7 1.3-7.8-5.6-5.5 7.8-1.1z"/></g>
-          <g fill="#7ee0c3"><path d="M60 20l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></g>
-          <g fill="#c9a7ff"><path d="M345 18l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></g>
-          <g fill="#fff" opacity=".7"><circle cx="30" cy="62" r="1.5"/><circle cx="90" cy="30" r="1.2"/><circle cx="160" cy="16" r="1.4"/><circle cx="240" cy="74" r="1.2"/><circle cx="320" cy="76" r="1.5"/><circle cx="375" cy="56" r="1.2"/></g>
-        </svg>
-      </span>
-      <div class="body">
-        <p class="shop">ほしのうたカフェ（架空）</p>
-        <h2>星あつめチャレンジ</h2>
-        <dl>
-          <dt>遊び方</dt>
-          <dd>30秒のあいだ、出てくる星をタップして点数を集めます。</dd>
-          <dt>向いている使い方</dt>
-          <dd>店頭のイベントや、待ち時間の楽しみに。</dd>
-        </dl>
-        <a class="play" href="sample1/">遊んでみる <span aria-hidden="true">→</span></a>
+  <section id="spinScreen" class="screen" aria-label="ルーレットの画面">
+    <div class="sheet" id="spinSheet">
+      <div class="cam" id="cam">
+        <div class="counter" id="spinCounter"></div>
+        <div class="abs" id="spinHead">
+          <div class="logo" data-logo></div>
+          <h1 class="title L wrap" data-config="eventName"></h1>
+          <p class="lead wrap" id="lead"></p>
+        </div>
+        <div class="wheel" id="wheelBox" aria-hidden="true"></div>
+        <div class="abs smalllist S wrap" id="smallSegs" hidden></div>
+        <div class="abs" id="spinBtnWrap"><button class="btn M" id="spinBtn" type="button"></button></div>
+        <div class="abs notes S wrap" id="notes"></div>
       </div>
-    </li>
-
-    <li class="card c2">
-      <span class="band" aria-hidden="true">
-        <svg viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice">
-          <rect width="400" height="92" fill="#f6eedf"/>
-          <g fill="#b9502b">
-            <rect x="0" y="0" width="400" height="22"/>
-          </g>
-          <g fill="#fffaf1">
-            <rect x="25" y="0" width="25" height="22"/><rect x="75" y="0" width="25" height="22"/><rect x="125" y="0" width="25" height="22"/><rect x="175" y="0" width="25" height="22"/><rect x="225" y="0" width="25" height="22"/><rect x="275" y="0" width="25" height="22"/><rect x="325" y="0" width="25" height="22"/><rect x="375" y="0" width="25" height="22"/>
-          </g>
-          <path d="M0 22 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0 q12.5 12 25 0z" fill="#b9502b"/>
-          <g transform="translate(200 56)">
-            <ellipse cx="0" cy="0" rx="46" ry="18" fill="#d29a52"/>
-            <ellipse cx="0" cy="-3" rx="42" ry="13" fill="#e2b06a"/>
-            <path d="M-24 -8 q6 8 12 0 M-6 -9 q6 8 12 0 M12 -8 q6 8 12 0" stroke="#a4692e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-          </g>
-          <g fill="#5f7d3a" opacity=".55"><circle cx="90" cy="66" r="4"/><circle cx="310" cy="66" r="4"/></g>
-        </svg>
-      </span>
-      <div class="body">
-        <p class="shop">パン工房 むぎとこね（架空）</p>
-        <h2>焼きたてスクラッチ</h2>
-        <dl>
-          <dt>遊び方</dt>
-          <dd>9マスから1つ選び、指でこすって景品を確かめます。</dd>
-          <dt>向いている使い方</dt>
-          <dd>来店の記念や、お会計のときのくじに。</dd>
-        </dl>
-        <a class="play" href="sample2/">遊んでみる <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+  <section id="resultScreen" class="screen" aria-label="結果の画面" aria-live="polite">
+    <div class="sheet" id="resSheet">
+      <div class="counter" id="resCounter"></div>
+      <div class="abs logo" id="resLogo" data-logo></div>
+      <div class="wheel" id="resWheel" aria-hidden="true"></div>
+      <div class="confetti" id="confetti" aria-hidden="true"></div>
+      <div class="abs" id="resText">
+        <p class="kicker M rin" id="resKicker"></p>
+        <p class="prize L wrap rup" id="resName"></p>
+        <p class="pnote M wrap rin" id="resNote"></p>
+        <p class="fake S wrap rin" data-notice></p>
+        <p class="rmsg S wrap" id="resMsg" hidden></p>
       </div>
-    </li>
-
-    <li class="card c3">
-      <span class="band" aria-hidden="true">
-        <svg viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice">
-          <rect width="400" height="92" fill="#e6ede3"/>
-          <g fill="#2f5d50" opacity=".22">
-            <path d="M40 80 q-8 -28 18 -44 q6 30 -18 44z"/>
-            <path d="M350 82 q-6 -30 22 -42 q2 30 -22 42z"/>
-            <path d="M92 24 q14 -12 30 -4 q-14 14 -30 4z"/>
-            <path d="M290 26 q12 -14 30 -8 q-12 16 -30 8z"/>
-          </g>
-          <g transform="translate(200 54)">
-            <path d="M-30 -14 h60 v6 a30 30 0 0 1 -60 0z" fill="#f7f8f2" stroke="#2f5d50" stroke-width="2.5"/>
-            <ellipse cx="0" cy="-12" rx="28" ry="4" fill="#b9d58a"/>
-            <path d="M30 -8 q14 0 12 10 q-2 8 -14 6" fill="none" stroke="#2f5d50" stroke-width="2.5"/>
-            <path d="M-8 -22 q-4 -6 0 -12 M6 -22 q-4 -6 0 -12" fill="none" stroke="#c99a3b" stroke-width="2" stroke-linecap="round"/>
-            <path d="M-40 26 h80" stroke="#2f5d50" stroke-width="2.5" stroke-linecap="round"/>
-          </g>
-        </svg>
-      </span>
-      <div class="body">
-        <p class="shop">ハーブティーの店 そよぎ（架空）</p>
-        <h2>今日の一杯診断</h2>
-        <dl>
-          <dt>遊び方</dt>
-          <dd>6つの質問に答えると、今の気分に合う一杯をおすすめします。</dd>
-          <dt>向いている使い方</dt>
-          <dd>商品選びの案内や、おすすめの紹介に。</dd>
-        </dl>
-        <a class="play" href="sample3/">遊んでみる <span aria-hidden="true">→</span></a>
+      <div class="abs rbtns" id="resBtns">
+        <button class="btn M" id="toTicketBtn" type="button"></button>
+        <button class="btn sub on-paper M" id="retryBtn" type="button"></button>
       </div>
-    </li>
-  </ul>
-
-  <footer>
-    <p>※ 掲載している店名・景品はすべて架空の見本です</p>
-    <p>Sample by Ryvona</p>
-  </footer>
-</div>
+    </div>
+  </section>
+  <section id="ticketScreen" class="screen" aria-label="当たり券">
+    <div class="tk-wrap">
+      <div class="tk-top"><p class="M wrap" data-prize-note></p><button class="btn sub M" id="backBtn2" type="button" data-back></button></div>
+      <p class="tk-msg S wrap" id="tkMsg" hidden></p>
+      <div class="ticket" id="ticket">
+        <div class="stub" id="tkStub"><div class="logo" data-logo></div><p class="tk-kick S" id="tkKick"></p></div>
+        <i class="tk-cut"></i><i class="notch n1"></i><i class="notch n2"></i>
+        <div class="tk-body">
+          <p class="lbl"><span id="tkPrizeL"></span><span class="tk-kick2" id="tkKick2"></span></p>
+          <p class="L wrap tk-name" id="tkName"></p>
+          <p class="S wrap tk-fake" data-notice></p>
+          <div class="tk-row tk-time"><p class="lbl" id="tkTimeL"></p><p class="L when" id="tkTime"></p></div>
+          <div class="tk-row tk-code"><p class="lbl" id="tkCodeL"></p><div class="code" id="tkCode"></div></div>
+        </div>
+      </div>
+      <div class="tk-back"><button class="btn sub M" id="backBtn" type="button" data-back></button></div>
+    </div>
+  </section>
+  <section id="errorScreen" class="screen" aria-label="設定の間違い" role="alert">
+    <div class="e-box">
+      <p class="M">設定（CONFIG）に間違いがあるため、ルーレットを始められません</p>
+      <p class="S e-lead">このファイルの上の方にある CONFIG の、次の所を直してください。</p>
+      <ul class="S e-list" id="errList"></ul>
+    </div>
+  </section>
+  <div id="credit" class="S"></div>
+<script id="game-main">
+(function () {
+  "use strict";
+  var C = (typeof CONFIG !== "undefined" && CONFIG && typeof CONFIG === "object") ? CONFIG : null, L = RouletteLogic;
+  var $ = function (id) { return document.getElementById(id); };
+  var reduceMotion = false;
+  try { reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  function mod(a, n) { var r = a % n; return r < 0 ? r + n : r; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
+  var SCREENS = ["spinScreen", "resultScreen", "ticketScreen", "errorScreen"];
+  var shown = "";
+  function show(id) {
+    shown = id;
+    SCREENS.forEach(function (s) {
+      var on = s === id;
+      $(s).classList.toggle("show", on);
+      if (on) $(s).removeAttribute("inert"); else $(s).setAttribute("inert", "");
+      if (on) $(s).scrollTop = 0;
+    });
+    $("credit").classList.toggle("on-night", id === "ticketScreen");
+    placeCredit();
+  }
+  function placeCredit() {
+    var cr = $("credit");
+    if (!cr || !shown) return;
+    cr.classList.remove("left", "top"); cr.style.visibility = "";
+    cr.classList.toggle("on-night", shown === "ticketScreen");
+    var hits = function () {
+      var r = cr.getBoundingClientRect();
+      return Array.prototype.some.call(document.querySelectorAll("#" + shown + " .btn"), function (b) {
+        if (b.offsetParent === null) return false;
+        var q = b.getBoundingClientRect();
+        return q.width > 0 && r.left < q.right && r.right > q.left && r.top < q.bottom + 4 && r.bottom > q.top;
+      });
+    };
+    if (!hits()) return;
+    cr.classList.add("left");
+    if (!hits()) return;
+    cr.classList.remove("left"); cr.classList.add("top", "on-night");
+    if (hits()) cr.style.visibility = "hidden";
+  }
+  $("credit").textContent = C && typeof C.credit === "string" ? C.credit : "";
+  var problems = L.checkConfig(C);
+  if (problems.length) {
+    problems.forEach(function (m) { var li = document.createElement("li"); li.textContent = m; $("errList").appendChild(li); });
+    if (window.console && console.warn) console.warn("CONFIG に間違いがあります:\n" + problems.join("\n"));
+    show("errorScreen");
+    return;
+  }
+  var T = (C.texts && typeof C.texts === "object") ? C.texts : {};
+  function txt(k, def) { return typeof T[k] === "string" ? T[k] : def; }
+  function fill(s, map) {
+    return String(s).replace(/\{(\w+)\}/g, function (m, k) {
+      return Object.prototype.hasOwnProperty.call(map, k) ? String(map[k]) : m;
+    });
+  }
+  var TH = L.themeColors(C.theme);
+  var rootStyle = document.documentElement.style;
+  Object.keys(TH).forEach(function (k) { rootStyle.setProperty("--" + k, TH[k]); });
+  var onAccent = L.textOn(TH.accent, TH.night);
+  rootStyle.setProperty("--on-accent", onAccent.color);
+  var accentOutline = onAccent.outline ? "-1px 0 0 " + onAccent.outline + ", 1px 0 0 " + onAccent.outline + ", 0 -1px 0 " + onAccent.outline + ", 0 1px 0 " + onAccent.outline : "";
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute("content", TH.night);
+  document.title = String(C.eventName || "") + "｜" + String(C.shopName || "");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-config]"), function (el) {
+    el.textContent = C[el.getAttribute("data-config")] || "";
+  });
+  var notice = typeof C.sampleNotice === "string" ? C.sampleNotice.trim() : "";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-notice]"), function (el) { el.textContent = notice; el.hidden = !notice; });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-prize-note]"), function (el) {
+    el.textContent = typeof C.prizeNote === "string" ? C.prizeNote : "";
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (el) { el.textContent = txt("backToResult", "けっかの画面にもどる"); });
+  $("lead").textContent = txt("lead", "ボタンか、円盤をはじいて回してね");
+  $("retryBtn").textContent = txt("retry", "もう一度回す");
+  $("tkPrizeL").textContent = txt("ticketPrize", "景品");
+  $("tkTimeL").textContent = txt("metaTime", "日時");
+  $("tkCodeL").textContent = txt("metaCode", "確認番号");
+  [$("spinBtn"), $("toTicketBtn")].forEach(function (b) { b.style.textShadow = accentOutline; });
+  var logo = C.logo && typeof C.logo === "object" ? C.logo : {};
+  var logoText = typeof logo.text === "string" && logo.text.trim() ? logo.text : String(C.shopName || "");
+  function starPath(cx, cy, ro, ri) {
+    var d = "";
+    for (var i = 0; i < 10; i++) {
+      var r = i % 2 ? ri : ro, a = -Math.PI / 2 + i * Math.PI / 5;
+      d += (i ? "L" : "M") + (cx + r * Math.cos(a)).toFixed(2) + " " + (cy + r * Math.sin(a)).toFixed(2);
+    }
+    return d + "Z";
+  }
+  var markHTML = "";
+  if (logo.mark === "initial") markHTML = '<span class="mk ini" aria-hidden="true">' + esc(Array.from(logoText.trim())[0] || "") + "</span>";
+  else if (logo.mark !== "none") markHTML = '<svg class="mk" viewBox="0 0 20 20" aria-hidden="true"><path d="' + starPath(10, 10.6, 9.4, 4.1) + '" fill="var(--gold)" stroke="var(--gold)" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  Array.prototype.forEach.call(document.querySelectorAll("[data-logo]"), function (el) {
+    el.innerHTML = markHTML + '<span class="lt M wrap">' + esc(logoText) + "</span>";
+  });
+  var segs = C.segments;
+  var spinCfg = L.toSpin(C.spin);
+  var missIdx = L.missIndex(segs);
+  var ANG = L.segmentAngles(segs);
+  var missPossible = !!ANG[missIdx] && ANG[missIdx].end > ANG[missIdx].start;
+  var SMALL_RATE = 5;
+  var NB = Math.round(typeof C.bulbs === "number" && isFinite(C.bulbs) ? Math.max(12, Math.min(36, C.bulbs)) : 24);
+  function rateText(v) {
+    var fr = L.formatRate(v), under = /未満$/.test(fr);
+    return fill(txt("rateFormat", "{rate}%"), { rate: under ? fr.replace(/未満$/, "") : fr }) + (under ? "未満" : "");
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  var LONG = /^[ー〜～－]$/;
+  var meas = document.createElementNS(NS, "svg");
+  meas.setAttribute("class", "measure");
+  document.body.appendChild(meas);
+  var mcache = {};
+  function glyphBox(ch, size) {
+    var k = size + "|" + ch;
+    if (mcache[k]) return mcache[k];
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("x", "0"); t.setAttribute("y", "0"); t.setAttribute("text-anchor", "middle");
+    t.setAttribute("dominant-baseline", "central"); t.setAttribute("font-size", String(size)); t.setAttribute("font-weight", "700");
+    t.textContent = ch;
+    meas.appendChild(t);
+    var b = null;
+    try { b = t.getBBox(); } catch (e) {}
+    meas.removeChild(t);
+    var n = Array.from(ch).length;
+    if (!b || !(b.width > 0)) b = { x: -size * 0.5 * n, y: -size * 0.7, width: size * n, height: size * 1.4 };
+    mcache[k] = { x: b.x, y: b.y, w: b.width, h: b.height };
+    return mcache[k];
+  }
+  function fitsIn(items, half) {
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i], b = glyphBox(it.ch, it.size), a = it.a * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+      var pts = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
+      for (var j = 0; j < 4; j++) {
+        var x = pts[j][0] * cs - pts[j][1] * sn, y = pts[j][0] * sn + pts[j][1] * cs - it.r;
+        var rad = Math.sqrt(x * x + y * y), ang = Math.abs(Math.atan2(x, -y) * 180 / Math.PI);
+        if (ang > half - 1.0 || rad < 33 || rad > 146) return false;
+      }
+    }
+    return true;
+  }
+  var inkCtx = null, inkCache = {};
+  try { inkCtx = document.createElement("canvas").getContext("2d"); } catch (e) {}
+  var inkFont = getComputedStyle(document.body).fontFamily;
+  function ink(ch, size, a) {
+    var k = size + "|" + a + "|" + ch;
+    if (inkCache[k]) return inkCache[k];
+    var up = size * 0.55, down = size * 0.55, left = size * 0.55 * Array.from(ch).length, right = left;
+    if (inkCtx) {
+      inkCtx.font = "700 " + size + "px " + inkFont; inkCtx.textBaseline = "middle"; inkCtx.textAlign = "center";
+      var m = inkCtx.measureText(ch);
+      if (m && isFinite(m.actualBoundingBoxAscent) && m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0) {
+        up = m.actualBoundingBoxAscent; down = m.actualBoundingBoxDescent; left = m.actualBoundingBoxLeft; right = m.actualBoundingBoxRight;
+      }
+    }
+    var t = ((a % 360) + 360) % 360, out, inn;
+    if (t === 0) { out = up; inn = down; }
+    else if (t === 180) { out = down; inn = up; }
+    else { out = Math.max(left, right); inn = out; }
+    inkCache[k] = { out: out, inn: inn };
+    return inkCache[k];
+  }
+  function noOverlap(items) {
+    var s2 = items.slice().sort(function (p, q) { return q.r - p.r; });
+    for (var i = 1; i < s2.length; i++) {
+      var o = s2[i - 1], n = s2[i];
+      if ((o.r - ink(o.ch, o.size, o.a).inn) - (n.r + ink(n.ch, n.size, n.a).out) < 0.5) return false;
+    }
+    return true;
+  }
+  function layoutLabel(g, width) {
+    var cells = (String(g.label).match(/[0-9]+|[^\s0-9]/g) || []);
+    if (!cells.length) return null;
+    var rate = C.showRates === false ? "" : rateText(g.rate), n = cells.length;
+    var sizes = [17, 16, 15], starts = [128, 130, 132];
+    for (var zi = 0; zi < sizes.length; zi++) for (var ri = 0; ri < starts.length; ri++) {
+      var nameSize = sizes[zi], R0 = starts[ri];
+      for (var step = Math.round((n >= 5 ? 16 : 19) * nameSize / 17); step >= 13; step--) {
+        for (var gap = step + 6; gap >= 10; gap--) {
+          var nf = [], fl = [];
+          cells.forEach(function (ch, k) {
+            var size = /^[0-9]+$/.test(ch) ? 15 : nameSize, turn = LONG.test(ch) ? 90 : 0;
+            nf.push({ ch: ch, r: R0 - k * step, size: size, a: turn });
+            fl.push({ ch: ch, r: R0 - (rate ? gap : 0) - (n - 1 - k) * step, size: size, a: 180 + turn });
+          });
+          if (rate) {
+            nf.push({ ch: rate, r: R0 - (n - 1) * step - gap, size: 15, a: 0 });
+            fl.push({ ch: rate, r: R0, size: 15, a: 180 });
+          }
+          if (noOverlap(nf) && noOverlap(fl) && fitsIn(nf, width / 2) && fitsIn(fl, width / 2)) return { nf: nf, fl: fl };
+          if (!rate) break;
+        }
+      }
+    }
+    return null;
+  }
+  var LABELS = [], smallItems = [];
+  segs.forEach(function (g, i) {
+    var w = ANG[i].end - ANG[i].start, lay = null;
+    if (w > 0 && !(g.rate < SMALL_RATE)) lay = layoutLabel(g, w);
+    LABELS.push(lay);
+    if (w > 0 && !lay) smallItems.push({ color: g.color, text: fill(txt("smallItem", "{label} {rate}"), { label: g.label, rate: rateText(g.rate) }) });
+  });
+  document.body.removeChild(meas);
+  function pol(r, deg) { var a = (deg - 90) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; }
+  function n2(v) { return (Math.round(v * 100) / 100).toString(); }
+  function slice(r, a0, a1) {
+    if (a1 - a0 >= 359.999) return "M0 " + (-r) + "A" + r + " " + r + " 0 1 1 0 " + r + "A" + r + " " + r + " 0 1 1 0 " + (-r) + "Z";
+    var p0 = pol(r, a0), p1 = pol(r, a1);
+    return "M0 0L" + n2(p0[0]) + " " + n2(p0[1]) + "A" + r + " " + r + " 0 " + (a1 - a0 > 180 ? 1 : 0) + " 1 " + n2(p1[0]) + " " + n2(p1[1]) + "Z";
+  }
+  function glyphs(items, color, outline) {
+    var st = outline ? ' stroke="' + outline + '" stroke-width="3" paint-order="stroke" stroke-linejoin="round"' : "";
+    return items.map(function (it) {
+      return '<text x="0" y="' + (-it.r) + '" transform="rotate(' + it.a + " 0 " + (-it.r) + ')" text-anchor="middle" dominant-baseline="central" font-size="' +
+        it.size + '" font-weight="700" fill="' + color + '"' + st + ">" + esc(it.ch) + "</text>";
+    }).join("");
+  }
+  var wheels = [];
+  function makeWheel(box, key, withStand) {
+    var w = { key: key, box: box, rot: 0, tilt: 0, mode: "rest", modeT: 0, labels: [], bulbs: [] };
+    var segsSVG = "", divs = "", pins = "", labs = "";
+    segs.forEach(function (g, i) {
+      var a0 = ANG[i].start, a1 = ANG[i].end;
+      if (!(a1 > a0)) return;
+      segsSVG += '<path class="seg" data-i="' + i + '" d="' + slice(147, a0, a1) + '" fill="' + g.color + '"/>';
+      if (a1 - a0 < 359.999) {
+        var p0 = pol(30, a0), p1 = pol(147, a0), pp = pol(141, a0);
+        divs += '<line x1="' + n2(p0[0]) + '" y1="' + n2(p0[1]) + '" x2="' + n2(p1[0]) + '" y2="' + n2(p1[1]) + '" stroke="var(--brass-light)" stroke-width="2.2"/>';
+        pins += '<circle cx="' + n2(pp[0]) + '" cy="' + n2(pp[1]) + '" r="4.2" fill="var(--brass-dark)"/><circle cx="' + n2(pp[0] - 0.9) + '" cy="' + n2(pp[1] - 0.9) + '" r="2.6" fill="var(--brass-light)"/>';
+      }
+      var lay = LABELS[i];
+      if (lay) {
+        var t = L.textOn(g.color, TH.night), c = (a0 + a1) / 2;
+        labs += '<g class="lab" data-i="' + i + '" transform="rotate(' + n2(c) + ')"><g class="nf">' + glyphs(lay.nf, t.color, t.outline) +
+          '</g><g class="fl" display="none">' + glyphs(lay.fl, t.color, t.outline) + "</g></g>";
+      }
+    });
+    var bulbs = "";
+    for (var b = 0; b < NB; b++) {
+      var q = pol(157.5, (b + 0.5) * 360 / NB);
+      bulbs += '<circle cx="' + n2(q[0]) + '" cy="' + n2(q[1]) + '" r="5" fill="var(--brass-dark)"/><circle class="bulb" cx="' + n2(q[0]) + '" cy="' + n2(q[1]) + '" r="3.6" fill="var(--bulb-off)"/>';
+    }
+    var stand = withStand ? '<svg class="stand" viewBox="-60 0 120 60" preserveAspectRatio="xMidYMax meet">' +
+      '<ellipse cx="0" cy="52" rx="58" ry="6" fill="var(--night)" opacity=".16"/>' +
+      '<rect x="-9" y="0" width="18" height="40" fill="var(--brass-dark)"/><rect x="-6" y="0" width="5" height="40" fill="var(--gold)"/>' +
+      '<path d="M-42 52 L-30 38 L30 38 L42 52 Z" fill="var(--brass-dark)"/><path d="M-36 50 L-27 40 L27 40 L36 50 Z" fill="var(--gold)"/></svg>' : "";
+    var rim = '<svg class="rim" viewBox="-170 -170 340 340"><defs><filter id="glow-' + key + '" x="-1" y="-1" width="3" height="3">' +
+      '<feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+      '<circle r="170" fill="var(--night-deep)"/><circle r="166" fill="var(--brass-dark)"/><circle r="163" fill="var(--gold)"/>' +
+      '<circle r="152" fill="var(--brass-dark)"/><circle r="150.5" fill="var(--brass-light)"/><circle r="148" fill="var(--night-deep)"/>' + bulbs + "</svg>";
+    var disc = '<div class="disc-clip"><div class="disc" id="' + (key === "spin" ? "disc" : key + "Disc") + '"><svg viewBox="-170 -170 340 340">' +
+      '<g class="segs">' + segsSVG + '</g><g class="divs">' + divs + '</g><g class="pins">' + pins + '</g><g class="lbls">' + labs + "</g></svg></div></div>";
+    var hub = '<svg class="hub" viewBox="-170 -170 340 340"><circle r="30" fill="var(--brass-dark)"/><circle r="27" fill="var(--gold)"/>' +
+      '<circle r="22" fill="var(--night)"/><circle r="9" fill="var(--brass-dark)"/><circle r="6" fill="var(--gold)"/></svg>';
+    var ptr = '<div class="ptr"><svg viewBox="-24 -20 48 66">' +
+      '<rect x="-17" y="-18" width="34" height="13" rx="3" fill="var(--brass-dark)"/><rect x="-15" y="-16" width="30" height="5" rx="2" fill="var(--brass-light)"/>' +
+      '<g class="swing"' + (key === "spin" ? ' id="ptrSwing"' : "") + ' transform="rotate(0)">' +
+      '<path d="M-11 0 Q-12 14 0 40 Q12 14 11 0 Z" fill="var(--brass-dark)"/><path d="M-8.5 1 Q-9 13 0 34 Q9 13 8.5 1 Z" fill="var(--gold)"/>' +
+      '<path d="M-6 3 Q-6.5 12 -1 26 L-1.5 3 Z" fill="var(--bulb-on)" opacity=".9"/>' +
+      '<circle cx="0" cy="0" r="5" fill="var(--night-deep)"/><circle cx="0" cy="0" r="2.4" fill="var(--brass-light)"/></g></svg></div>';
+    box.innerHTML = stand + rim + disc + hub + ptr;
+    w.disc = box.querySelector(".disc");
+    w.ptr = box.querySelector(".ptr");
+    w.stand = box.querySelector(".stand");
+    w.swing = box.querySelector(".swing");
+    w.filter = "url(#glow-" + key + ")";
+    Array.prototype.forEach.call(box.querySelectorAll(".bulb"), function (el) { w.bulbs.push({ el: el, on: false }); });
+    Array.prototype.forEach.call(box.querySelectorAll(".lab"), function (el) {
+      var i = +el.getAttribute("data-i");
+      w.labels.push({ i: i, el: el, nf: el.querySelector(".nf"), fl: el.querySelector(".fl"), c0: (ANG[i].start + ANG[i].end) / 2, c: (ANG[i].start + ANG[i].end) / 2 });
+    });
+    w.paths = Array.prototype.slice.call(box.querySelectorAll(".seg"));
+    wheels.push(w);
+    return w;
+  }
+  function setRot(w, r) { w.rot = r; w.disc.style.transform = "rotate(" + r.toFixed(3) + "deg)"; }
+  function setTilt(w, t) { if (t === w.tilt) return; w.tilt = t; w.swing.setAttribute("transform", "rotate(" + t.toFixed(2) + ")"); }
+  function setLabelAngle(lab, c) { lab.c = c; lab.el.setAttribute("transform", "rotate(" + n2(c) + ")"); }
+  function decideFlips(w, rot) {
+    w.labels.forEach(function (lab) {
+      var s = mod(lab.c + rot, 360), flip = s > 90.5 && s < 269.5;
+      lab.nf.setAttribute("display", flip ? "none" : "inline");
+      lab.fl.setAttribute("display", flip ? "inline" : "none");
+    });
+  }
+  function placeWheel(w, x, y, D, withStand) {
+    var b = w.box.style;
+    b.left = x + "px"; b.top = y + "px"; b.width = D + "px"; b.height = D + "px";
+    var P = D * 0.15, ps = w.ptr.style;
+    ps.left = (D / 2 - P / 2) + "px"; ps.top = (-P * 0.55) + "px"; ps.width = P + "px"; ps.height = (P * 66 / 48) + "px";
+    if (w.stand) {
+      w.stand.style.display = withStand ? "block" : "none";
+      w.stand.style.left = (D / 2 - D * 0.18) + "px"; w.stand.style.top = (D * 0.86) + "px";
+      w.stand.style.width = (D * 0.36) + "px"; w.stand.style.height = (D * 0.2) + "px";
+    }
+    w.geo = { x: x, y: y, D: D };
+  }
+  function bulbOn(mode, ms, i, n) {
+    switch (mode) {
+      case "spin": return mod(i - Math.floor(ms / 80), 3) === 0;
+      case "zoom": return i < 2 || i >= n - 2;
+      case "big": return ms >= 1200 || ms % 400 < 250;
+      case "mid": return ms < 1000 ? mod(i - Math.floor(ms / 1000 * 2 * n), n) < 3 : i % 3 !== 2;
+      case "small": return ms < 300 ? true : i % 2 === 0;
+      case "miss": return (i + Math.floor(ms / 1200)) % 2 === 0;
+      default: return (i + Math.floor(ms / 600)) % 2 === 0;
+    }
+  }
+  function setMode(w, m, settled) { w.mode = m; w.modeT = performance.now() - (settled ? 5000 : 0); paintBulbs(); }
+  function paintBulbs() {
+    var now = performance.now();
+    wheels.forEach(function (w) {
+      var n = w.bulbs.length, ms = now - w.modeT;
+      for (var i = 0; i < n; i++) {
+        var on = reduceMotion ? true : bulbOn(w.mode, ms, i, n), b = w.bulbs[i];
+        if (on === b.on) continue;
+        b.on = on;
+        b.el.setAttribute("fill", on ? "var(--bulb-on)" : "var(--bulb-off)");
+        if (on) b.el.setAttribute("filter", w.filter); else b.el.removeAttribute("filter");
+      }
+    });
+  }
+  setInterval(paintBulbs, 40);
+  var spinW = makeWheel($("wheelBox"), "spin", true);
+  var resW = makeWheel($("resWheel"), "res", true);
+  if (smallItems.length) {
+    $("smallSegs").innerHTML = "<b>" + esc(txt("smallListHead", "円盤に入らない区切り")) + "</b>" + smallItems.map(function (s) {
+      return '<span><i class="chip" style="background:' + esc(s.color) + '"></i>' + esc(s.text) + "</span>";
+    }).join("");
+    $("smallSegs").hidden = false;
+  }
+  var key = typeof C.storageKey === "string" && C.storageKey ? C.storageKey : "roulette-today";
+  var store = {
+    get: function () { try { return window.localStorage.getItem(key); } catch (e) { return null; } },
+    set: function (v) { try { window.localStorage.setItem(key, v); return true; } catch (e) { return false; } }
+  };
+  function storageWorks() {
+    try {
+      var k = key + "-check";
+      window.localStorage.setItem(k, "1");
+      var ok = window.localStorage.getItem(k) === "1";
+      window.localStorage.removeItem(k);
+      return ok;
+    } catch (e) { return false; }
+  }
+  var limitOn = C.dailyLimit === true && storageWorks();
+  function buildNotes(withHint) {
+    var lines = [];
+    var rn = txt("rateNote", "");
+    if (!rn.trim()) rn = "※ 区切りの大きさが出やすさです";
+    lines.push(rn + (withHint && C.showRates !== false ? txt("rateHint", "（円盤の％のとおりに止まります）") : ""));
+    if (limitOn) lines.push(txt("noteLimit", "※ 参加は1日1回まで"));
+    if (missPossible) lines.push(txt("noteMiss", "※ はずれもあります"));
+    var nt = $("notes");
+    nt.innerHTML = "";
+    lines.forEach(function (s) { var p = document.createElement("p"); p.textContent = s; nt.appendChild(p); });
+    if (notice) { var p = document.createElement("p"); p.textContent = notice; p.setAttribute("data-notice", ""); nt.appendChild(p); }
+  }
+  function randU32() {
+    try {
+      var a = new Uint32Array(1);
+      window.crypto.getRandomValues(a);
+      return a[0];
+    } catch (e) { return Math.floor(Math.random() * 4294967296); }
+  }
+  function rand() { return randU32() / 4294967296; }
+  var G = {};
+  function px(el, x, y, w) { el.style.left = x + "px"; el.style.top = y + "px"; if (w != null) el.style.width = w + "px"; }
+  function layoutSpin() {
+    var W = window.innerWidth, H = window.innerHeight, land = W > H, tall = !land && H >= 700;
+    var head = $("spinHead"), sm = $("smallSegs"), bw = $("spinBtnWrap"), nt = $("notes"), btn = $("spinBtn"), lead = $("lead");
+    lead.hidden = !(tall || land);
+    lead.className = "lead wrap " + (land ? "S" : "M");
+    buildNotes(tall);
+    nt.classList.toggle("on-night", land);
+    sm.classList.toggle("on-night", land);
+    btn.classList.toggle("short", land);
+    var D, wx, wy, ctop, bottom;
+    if (!land) {
+      var top = tall ? 40 : 24;
+      px(head, 20, top, W - 40);
+      D = Math.max(120, Math.min(W - 40, H - 256, 360));
+      wx = (W - D) / 2; wy = top + head.offsetHeight + (tall ? 40 : 24);
+      ctop = wy + 0.93 * D;
+      var y = wy + 1.054 * D + (tall ? 16 : 8);
+      if (!sm.hidden) { px(sm, 20, y, W - 40); y += sm.offsetHeight + 8; }
+      px(bw, 20, y, W - 40); y += 54 + (tall ? 12 : 8);
+      px(nt, 20, y, W - 40); y += nt.offsetHeight;
+      bottom = y;
+    } else {
+      D = Math.max(120, Math.min(H - 44, W * 0.5, 360));
+      wx = 22; wy = 30;
+      var cx = wx + D + 32, cw = Math.max(120, W - cx - 20);
+      px(head, cx, 20, cw);
+      var headB = 20 + head.offsetHeight;
+      ctop = H - 96;
+      px(nt, cx, 0, cw); px(sm, cx, 0, cw);
+      var blockH = nt.offsetHeight + (sm.hidden ? 0 : sm.offsetHeight + 8);
+      var by = Math.max(headB + 8, ctop - 12 - blockH);
+      ctop = Math.max(ctop, by + blockH + 12);
+      if (!sm.hidden) { px(sm, cx, by, cw); by += sm.offsetHeight + 8; }
+      px(nt, cx, by, cw);
+      px(bw, cx, ctop + 16, cw);
+      bottom = ctop + 16 + 46 + 8;
+    }
+    placeWheel(spinW, wx, wy, D, !land);
+    $("spinCounter").style.top = ctop + "px";
+    var sh = Math.max(H, Math.ceil(bottom));
+    $("spinSheet").style.height = sh + "px";
+    G.spin = { W: W, H: H, land: land, D: D, wx: wx, wy: wy };
+    if (zoomOn) applyCam(true, false);
+  }
+  function layoutResult() {
+    var W = window.innerWidth, H = window.innerHeight, land = W > H;
+    var sheet = $("resSheet"), lg = $("resLogo"), tx = $("resText"), bt = $("resBtns");
+    sheet.classList.toggle("land", land);
+    $("toTicketBtn").classList.toggle("short", land);
+    var D, wx, wy, ctop, bottom;
+    if (!land) {
+      var top = H >= 700 ? 40 : 24;
+      px(lg, 20, top, W - 40);
+      D = Math.max(100, Math.min(W * 0.62, H >= 700 ? H * 0.34 : H * 0.28));
+      wx = 20; wy = top + 64;
+      ctop = wy + 0.93 * D;
+      var ty = wy + Math.max(D + 32, 1.054 * D + 16);
+      px(tx, 20, ty, W - 40);
+      var by = ty + tx.offsetHeight + 24;
+      px(bt, 20, by, W - 40);
+      bottom = by + bt.offsetHeight + 8;
+    } else {
+      D = Math.max(120, Math.min(H - 44, W * 0.5, 360));
+      wx = 22; wy = 30;
+      var cx = wx + D + 32, cw = Math.max(120, W - cx - 20);
+      px(lg, cx, 16, cw);
+      px(tx, cx, 16 + lg.offsetHeight, cw);
+      ctop = Math.max(H - 154, 16 + lg.offsetHeight + tx.offsetHeight + 12);
+      px(bt, cx, ctop + 12, cw);
+      bottom = ctop + 12 + bt.offsetHeight + 32;
+    }
+    placeWheel(resW, wx, wy, D, !land);
+    $("resCounter").style.top = ctop + "px";
+    $("confetti").style.height = Math.max(0, ctop - 4) + "px";
+    $("resSheet").style.height = Math.max(H, Math.ceil(bottom)) + "px";
+    G.res = { W: W, H: H, land: land, D: D, wx: wx, wy: wy, ctop: ctop };
+  }
+  function layoutBody() {
+    var W = window.innerWidth, H = window.innerHeight;
+    document.body.classList.toggle("land", W > H);
+    document.body.classList.toggle("tall", W <= H && H >= 700);
+    document.body.classList.toggle("narrow", W < 360);
+  }
+  var cam = $("cam"), zoomOn = false;
+  function applyCam(on, animate) {
+    var g = G.spin;
+    cam.style.transition = animate ? (on ? "transform .6s ease-out" : "transform .4s ease-in-out") : "none";
+    if (!on || !g) { cam.style.transform = "none"; return; }
+    var S = spinCfg.zoom.scale, ox = g.wx + g.D / 2, oy = g.land ? g.wy : g.wy + 0.16 * g.D;
+    var lift = (oy - (g.wy - 0.0762 * g.D)) * S + 8;
+    var ty = Math.max(g.land ? g.H * 0.16 : g.H * 0.24, lift);
+    cam.style.transform = "translate(" + (g.W / 2 - ox * S).toFixed(1) + "px," + (ty - oy * S).toFixed(1) + "px) scale(" + S + ")";
+  }
+  var phase = "ready";
+  var current = null, raf = 0, timers = [];
+  function later(fn, ms) { timers.push(setTimeout(fn, Math.max(0, ms))); }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; if (raf) cancelAnimationFrame(raf); raf = 0; }
+  var restRot = 180 - (ANG[missIdx] ? (ANG[missIdx].start + ANG[missIdx].end) / 2 : 0);
+  function describe(i) {
+    var g = segs[i] || segs[missIdx] || {};
+    var isMiss = i === missIdx || !segs[i];
+    return { index: i, miss: isMiss, label: String(g.label || ""), name: String(g.name || ""), note: typeof g.note === "string" ? g.note : "",
+             effect: isMiss ? "miss" : L.effectOf(g) };
+  }
+  function setReady() {
+    phase = "ready";
+    zoomOn = false;
+    $("spinScreen").classList.remove("zooming");
+    document.body.classList.remove("zoom-on");
+    applyCam(false, false);
+    spinW.labels.forEach(function (lab) { setLabelAngle(lab, lab.c0); });
+    spinW.disc.style.transition = ""; spinW.disc.style.opacity = "";
+    setRot(spinW, restRot);
+    decideFlips(spinW, restRot);
+    setTilt(spinW, 0);
+    setMode(spinW, "rest");
+    var btn = $("spinBtn");
+    btn.textContent = txt("spin", "ルーレットを回す");
+    btn.disabled = false;
+  }
+  function startSpin() {
+    if (phase !== "ready") return;
+    if (limitOn) {
+      var saved = L.parseRecord(store.get(), L.dayKey(new Date()));
+      if (saved) { openSaved(saved); return; }
+    }
+    phase = "spinning";
+    var pressT = performance.now();
+    var stop = L.pickStop(rand(), segs);
+    var zoom = !reduceMotion && spinCfg.zoom.on && L.zoomAt(stop.angle, segs, spinCfg.zoom.withinDeg);
+    var plan = L.spinPlan(C.spin, rand(), rand(), zoom);
+    var d = describe(stop.index), now = new Date();
+    current = { v: 2, day: L.dayKey(now), at: now.getTime(), code: L.makeCode(randU32, 6, C.codeChars),
+                index: d.index, miss: d.miss, label: d.label, name: d.name, note: d.note, effect: d.effect };
+    if (limitOn && !store.set(JSON.stringify(current))) limitOn = false;
+    $("spinScreen").scrollTop = 0;
+    var from = spinW.rot;
+    var to = L.stopRotation(from, stop.angle, reduceMotion ? 0 : plan.turns);
+    current.to = to;
+    var btn = $("spinBtn");
+    btn.disabled = true;
+    btn.textContent = txt("spinning", "回っています…");
+    var stopMsg = fill(d.miss ? txt("stopMiss", "「{label}」に止まりました") : txt("stopHit", "「{label}」に止まりました！"), { label: d.label });
+    if (reduceMotion) {
+      var ds = spinW.disc.style;
+      ds.transition = "none"; ds.opacity = "0.3";
+      setRot(spinW, to); decideFlips(spinW, to);
+      void spinW.disc.offsetWidth;
+      ds.transition = "opacity .6s linear"; ds.opacity = "1";
+      later(function () { phase = "stopped"; btn.textContent = stopMsg; }, 600);
+      later(function () { ds.transition = ""; goResult(); }, 900);
+      return;
+    }
+    setMode(spinW, "spin");
+    var spinEnd = (plan.windup + plan.seconds) * 1000, zoomStart = 0, moves = [];
+    var lastIdx = L.segmentAt(from, segs), lastHit = -1e9, fast = false, textSet = false;
+    function frame(t2) {
+      var t = Math.max(0, performance.now() - pressT);
+      var r = t >= spinEnd ? to : L.rotationAt(plan, from, to, t);
+      setRot(spinW, r);
+      if (!textSet && to - r < 0.0005) { textSet = true; btn.textContent = stopMsg; }
+      var idx = L.segmentAt(r, segs), nowT = performance.now();
+      if (idx !== lastIdx) { lastIdx = idx; fast = nowT - lastHit < 120; lastHit = nowT; }
+      var dt = nowT - lastHit, tilt = 0;
+      if (fast) tilt = dt < 120 ? -6 : dt < 240 ? -6 * (1 - (dt - 120) / 120) : 0;
+      else tilt = dt < 120 ? -10 * (1 - dt / 120) : 0;
+      setTilt(spinW, tilt);
+      if (zoom && !zoomStart && to - r <= 40) {
+        zoomStart = nowT; zoomOn = true;
+        $("spinScreen").classList.add("zooming");
+        document.body.classList.add("zoom-on");
+        applyCam(true, true);
+        setMode(spinW, "zoom");
+        var b = nearestBorder(stop.angle);
+        spinW.labels.forEach(function (lab) {
+          var a0 = ANG[lab.i].start, a1 = ANG[lab.i].end, half = (a1 - a0) / 2, target = null;
+          if (Math.abs(mod(a1 - b + 180, 360) - 180) < 1e-6) target = a1 - Math.min(half, 20);
+          else if (Math.abs(mod(a0 - b + 180, 360) - 180) < 1e-6) target = a0 + Math.min(half, 20);
+          if (target !== null) moves.push({ lab: lab, from: lab.c, to: target });
+        });
+        moves.forEach(function (m) { m.lab.c = m.to; });
+        decideFlips(spinW, to);
+        moves.forEach(function (m) { m.lab.c = m.from; });
+      }
+      if (zoomStart) {
+        var k = Math.min(1, (nowT - zoomStart) / 600), e = 1 - Math.pow(1 - k, 3);
+        moves.forEach(function (m) { setLabelAngle(m.lab, m.from + (m.to - m.from) * e); });
+      }
+      if (t >= spinEnd) { raf = 0; stopped(); return; }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    later(function () { if (phase === "spinning") { if (raf) cancelAnimationFrame(raf); raf = 0; setRot(spinW, to); stopped(); } }, spinEnd + 300);
+    function stopped() {
+      if (phase !== "spinning") return;
+      phase = "stopped";
+      setRot(spinW, to);
+      btn.textContent = stopMsg;
+      if (!zoom) decideFlips(spinW, to);
+      setMode(spinW, "rest");
+      if (zoom) {
+        later(function () { setTilt(spinW, 0); }, pressT + spinEnd + 200 - performance.now());
+        later(function () { setTilt(spinW, 0); applyCam(false, true); document.body.classList.remove("zoom-on"); }, pressT + spinEnd + 500 - performance.now());
+      } else {
+        setTilt(spinW, 0);
+      }
+      later(goResult, pressT + plan.total * 1000 - performance.now());
+    }
+  }
+  function nearestBorder(angle) {
+    var i = L.indexAtAngle(angle, segs), g = ANG[i];
+    if (!g) return 0;
+    return angle - g.start <= g.end - angle ? g.start : g.end;
+  }
+  function fillResult(rec, revisit) {
+    var eff = rec.miss ? "miss" : (rec.effect === "big" || rec.effect === "mid" ? rec.effect : "small");
+    var k = $("resKicker");
+    k.className = "kicker M rin k-" + eff;
+    k.textContent = eff === "big" ? txt("kickerBig", "大当たり") : eff === "mid" ? txt("kickerMid", "当たり") : eff === "small" ? txt("kickerSmall", "当たり") : txt("kickerMiss", "けっか");
+    $("resName").textContent = rec.name;
+    $("resNote").textContent = rec.note || "";
+    $("resNote").hidden = !rec.note || window.innerWidth > window.innerHeight;
+    var msg = $("resMsg");
+    msg.hidden = !limitOn;
+    msg.textContent = revisit ? txt("limitRevisit", "今日はもう回しました。また明日どうぞ！") : txt("limitDone", "参加は1日1回です。また明日どうぞ！");
+    var main = $("toTicketBtn"), retry = $("retryBtn");
+    main.classList.toggle("dark", !!rec.miss);
+    main.style.textShadow = rec.miss ? "" : accentOutline;
+    main.textContent = rec.miss ? txt("back", "もどる") : txt("toTicket", "スタッフに見せる券を出す");
+    main.hidden = !!rec.miss && limitOn;
+    retry.hidden = !!rec.miss || limitOn;
+    $("resBtns").hidden = main.hidden && retry.hidden;
+    var land = window.innerWidth > window.innerHeight, i = typeof rec.index === "number" ? rec.index : missIdx;
+    resW.paths.forEach(function (p) { var pi = +p.getAttribute("data-i"); p.setAttribute("fill", pi === i ? segs[pi].color : "var(--night-deep)"); });
+    resW.labels.forEach(function (lab) { lab.el.setAttribute("display", land && lab.i === i ? "inline" : "none"); });
+    var rot = typeof rec.to === "number" ? rec.to : stopRotation0(i);
+    setRot(resW, mod(rot, 360));
+    decideFlips(resW, resW.rot);
+    setTilt(resW, 0);
+    return eff;
+  }
+  function stopRotation0(i) { var g = ANG[i]; return g ? L.stopRotation(0, (g.start + g.end) / 2, 0) : 0; }
+  function lock(ids) {
+    ids.forEach(function (id) { var b = $(id); b.disabled = true; b.classList.add("locked"); });
+    later(function () { ids.forEach(function (id) { var b = $(id); b.disabled = false; b.classList.remove("locked"); }); }, 600);
+  }
+  function goResult() {
+    clearTimers();
+    phase = "result";
+    var rec = current;
+    var from = $("wheelBox").getBoundingClientRect();
+    var eff = fillResult(rec, false);
+    layoutResult();
+    var rs = $("resultScreen");
+    rs.classList.remove("play");
+    show("resultScreen");
+    setMode(resW, eff);
+    if (!reduceMotion) {
+      var to = $("resWheel").getBoundingClientRect(), wb = $("resWheel").style;
+      if (to.width > 0) {
+        wb.transition = "none"; wb.transformOrigin = "0 0";
+        wb.transform = "translate(" + (from.left - to.left).toFixed(1) + "px," + (from.top - to.top).toFixed(1) + "px) scale(" + (from.width / to.width).toFixed(4) + ")";
+        void rs.offsetWidth;
+        wb.transition = "transform .5s cubic-bezier(.2,.7,.2,1)"; wb.transform = "none";
+      }
+      void rs.offsetWidth;
+      rs.classList.add("play");
+      if (eff === "big" && C.confetti !== false) confetti();
+    }
+    lock(["toTicketBtn", "retryBtn"]);
+  }
+  function showResultStatic(rec, revisit) {
+    phase = "result";
+    current = rec;
+    var eff = fillResult(rec, revisit);
+    layoutResult();
+    $("resultScreen").classList.remove("play");
+    $("resWheel").style.transform = "none";
+    show("resultScreen");
+    setMode(resW, eff, true);
+    lock(["toTicketBtn", "retryBtn"]);
+  }
+  function confettiColors() {
+    var base = [TH.accent, TH.gold, TH.paper], best = null, bestD = -1;
+    segs.forEach(function (g, i) {
+      if (i === missIdx) return;
+      var c = L.parseHex(g.color);
+      if (!c) return;
+      var dmin = Infinity;
+      base.forEach(function (b) { var q = L.parseHex(b); dmin = Math.min(dmin, Math.pow(q[0] - c[0], 2) + Math.pow(q[1] - c[1], 2) + Math.pow(q[2] - c[2], 2)); });
+      if (dmin > bestD) { bestD = dmin; best = g.color; }
+    });
+    return base.concat([best || TH["brass-light"]]);
+  }
+  function clearConfetti() { $("confetti").innerHTML = ""; }
+  function confetti() {
+    clearConfetti();
+    var g = G.res, box = $("confetti"), sheet = $("resSheet").getBoundingClientRect();
+    var W = g.W, Hc = Math.max(0, g.ctop - 4), cols = confettiColors(), avoid = [];
+    [$("resLogo"), $("resText")].forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      avoid.push([r.left - sheet.left - 12, r.top - sheet.top - 12, r.right - sheet.left + 12, r.bottom - sheet.top + 12]);
+    });
+    avoid.push([g.wx + g.D * 0.38, g.wy - g.D * 0.12, g.wx + g.D * 0.62, g.wy + g.D * 0.14]);
+    var wcx = g.wx + g.D / 2, wcy = g.wy + g.D / 2, wr = g.D * 0.43, html = "", n = 0;
+    for (var k = 0; k < 400 && n < 34; k++) {
+      var x = Math.random() * W, y = Math.random() * Hc;
+      if (avoid.some(function (a) { return x > a[0] && x < a[2] && y > a[1] && y < a[3]; })) continue;
+      if (Math.hypot(x - wcx, y - wcy) < wr) continue;
+      var w = 5 + Math.random() * 4, h = 9 + Math.random() * 7, dur = 0.8 + Math.random() * 0.4, dl = Math.random() * (1.8 - dur);
+      html += '<i style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + "px;width:" + w.toFixed(1) + "px;height:" + h.toFixed(1) +
+        "px;background:" + cols[n % 4] + ";--fy:" + (-(y + 40)).toFixed(0) + "px;--r0:" + (Math.random() * 360).toFixed(0) + "deg;--r:" +
+        (Math.random() * 360).toFixed(0) + "deg;--d:" + dur.toFixed(2) + "s;--dl:" + dl.toFixed(2) + 's"></i>';
+      n++;
+    }
+    box.innerHTML = html;
+  }
+  function showTicket(rec, revisit) {
+    phase = "result";
+    current = rec;
+    var eff = rec.effect === "big" || rec.effect === "mid" ? rec.effect : "small";
+    var kick = eff === "big" ? txt("kickerBig", "大当たり") : eff === "mid" ? txt("kickerMid", "当たり") : txt("kickerSmall", "当たり");
+    $("tkKick").textContent = kick;
+    $("tkKick2").textContent = kick;
+    $("tkName").textContent = rec.name;
+    $("tkTime").textContent = L.formatDateTime(new Date(rec.at));
+    $("tkCode").innerHTML = Array.from(String(rec.code)).map(function (c) { return "<span>" + esc(c) + "</span>"; }).join("");
+    $("tkMsg").hidden = !(revisit && limitOn);
+    $("tkMsg").textContent = txt("limitRevisit", "今日はもう回しました。また明日どうぞ！");
+    layoutBody();
+    show("ticketScreen");
+    lock(["backBtn", "backBtn2"]);
+  }
+  function openSaved(rec) {
+    if (rec.miss) showResultStatic(rec, true);
+    else showTicket(rec, true);
+  }
+  $("spinBtn").addEventListener("click", startSpin);
+  $("toTicketBtn").addEventListener("click", function () {
+    if (phase !== "result" || this.disabled || !current) return;
+    if (current.miss) { if (!limitOn) backToSpin(); return; }
+    showTicket(current, false);
+  });
+  $("retryBtn").addEventListener("click", function () {
+    if (phase !== "result" || limitOn || this.disabled) return;
+    backToSpin();
+  });
+  ["backBtn", "backBtn2"].forEach(function (id) {
+    $(id).addEventListener("click", function () {
+      if (this.disabled || !current) return;
+      showResultStatic(current, !!current.revisit);
+    });
+  });
+  function backToSpin() {
+    clearTimers();
+    clearConfetti();
+    setReady();
+    show("spinScreen");
+  }
+  var drag = null, box = $("wheelBox");
+  box.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    if (phase !== "ready") return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+  }, { passive: false });
+  box.addEventListener("pointermove", function (e) {
+    if (!drag || drag.id !== e.pointerId) return;
+    e.preventDefault();
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (dx * dx + dy * dy > 28 * 28) { drag = null; startSpin(); }
+  }, { passive: false });
+  function endDrag() { drag = null; }
+  box.addEventListener("pointerup", endDrag);
+  box.addEventListener("pointercancel", endDrag);
+  box.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+  function relayout() {
+    layoutBody();
+    layoutSpin();
+    if (shown === "resultScreen") { fillResult(current, !!current.revisit); layoutResult(); }
+    placeCredit();
+  }
+  window.addEventListener("resize", relayout);
+  SCREENS.forEach(function (id) { $(id).addEventListener("scroll", placeCredit, { passive: true }); });
+  layoutBody();
+  setReady();
+  layoutSpin();
+  var todays = limitOn ? L.parseRecord(store.get(), L.dayKey(new Date())) : null;
+  if (todays) { todays.revisit = true; openSaved(todays); }
+  else show("spinScreen");
+  document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+})();
+</script>
+<script>
+(function () {
+  var OK = ["ryvona-works.github.io"];
+  function okHost(h) { h = String(h || ''); if (h.charAt(h.length - 1) === '.') h = h.slice(0, -1); return h === 'localhost' || h === '127.0.0.1' || OK.indexOf(h) >= 0; }
+  var allowed = location.protocol === 'file:' || okHost(location.hostname);
+  if (window.top !== window.self) {
+    try { if (!okHost(window.top.location.hostname)) allowed = false; } catch (e) { allowed = false; }
+  }
+  var miss = 0; // 見えない回が3回続いたら足す（ゲームが大写しの間だけ自分の表示を隠すため。2026-12-12 デミング：見本4のズームで2つ出た。2回だと遅い端末で余裕が0.6秒しかない）
+  function credit() {
+    var t = document.body ? document.body.innerText || '' : '';
+    if (t.indexOf('Sample by Ryvona') >= 0) { miss = 0; return; }
+    if (++miss < 3) return;
+    var d = document.createElement('div');
+    d.textContent = 'Sample by Ryvona';
+    d.setAttribute('style', 'position:fixed;right:8px;bottom:6px;z-index:2147483647;font:12px sans-serif;color:#555;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;pointer-events:none');
+    document.body.appendChild(d);
+  }
+  function banner() {
+    if (allowed || document.getElementById('ryvona-guard')) return;
+    var b = document.createElement('div');
+    b.id = 'ryvona-guard';
+    b.textContent = 'このページは Ryvona の見本を無断で転載したものです。';
+    if (OK[0]) { // ホスト名は折り返さない（2026-12-12 デミング。折れないハイフン U+2011 はコピーすると別のホスト名になったのでやめた）
+      var h = document.createElement('span'); h.style.whiteSpace = 'nowrap'; h.textContent = OK[0];
+      b.appendChild(document.createTextNode('本物は ')); b.appendChild(h); b.appendChild(document.createTextNode(' で遊べます。'));
+    }
+    b.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2147483647;font:14px sans-serif;color:#fff;background:#b00020;padding:10px 12px;text-align:center;word-break:keep-all;overflow-wrap:anywhere');
+    document.body.appendChild(b);
+  }
+  function run() { credit(); banner(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  setInterval(run, 3000);
+})();
+</script>
 </body>
 </html>
