@@ -1180,9 +1180,11 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
   if (window.top !== window.self) {
     try { if (!okHost(window.top.location.hostname)) allowed = false; } catch (e) { allowed = false; }
   }
+  var miss = 0; // 見えない回が3回続いたら足す（ゲームが大写しの間だけ自分の表示を隠すため。2026-12-12 デミング：見本4のズームで2つ出た。2回だと遅い端末で余裕が0.6秒しかない）
   function credit() {
     var t = document.body ? document.body.innerText || '' : '';
-    if (t.indexOf('Sample by Ryvona') >= 0) return;
+    if (t.indexOf('Sample by Ryvona') >= 0) { miss = 0; return; }
+    if (++miss < 3) return;
     var d = document.createElement('div');
     d.textContent = 'Sample by Ryvona';
     d.setAttribute('style', 'position:fixed;right:8px;bottom:6px;z-index:2147483647;font:12px sans-serif;color:#555;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;pointer-events:none');
@@ -1192,8 +1194,12 @@ if (typeof module !== "undefined" && module.exports) { module.exports = GameLogi
     if (allowed || document.getElementById('ryvona-guard')) return;
     var b = document.createElement('div');
     b.id = 'ryvona-guard';
-    b.textContent = 'このページは Ryvona の見本を無断で転載したものです。' + (OK[0] ? '本物は ' + OK[0] + ' で遊べます。' : '');
-    b.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2147483647;font:14px sans-serif;color:#fff;background:#b00020;padding:10px 12px;text-align:center');
+    b.textContent = 'このページは Ryvona の見本を無断で転載したものです。';
+    if (OK[0]) { // ホスト名は折り返さない（2026-12-12 デミング。折れないハイフン U+2011 はコピーすると別のホスト名になったのでやめた）
+      var h = document.createElement('span'); h.style.whiteSpace = 'nowrap'; h.textContent = OK[0];
+      b.appendChild(document.createTextNode('本物は ')); b.appendChild(h); b.appendChild(document.createTextNode(' で遊べます。'));
+    }
+    b.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2147483647;font:14px sans-serif;color:#fff;background:#b00020;padding:10px 12px;text-align:center;word-break:keep-all;overflow-wrap:anywhere');
     document.body.appendChild(b);
   }
   function run() { credit(); banner(); }
