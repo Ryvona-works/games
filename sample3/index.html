@@ -95,7 +95,7 @@ const CONFIG = {
     brewing: "あなたの一杯を\nブレンドしています",
     brewingDots: "・・・"
   },
-  shareText: "{shop}の「{quiz}」をやってみたら、わたしは「{copy}（{name}）」でした！",
+  shareText: "{shop}の「{quiz}」をやってみたら、わたしは「{copy}（{name}）」でした！（見本）",
   shareUrl: "",
   shareLabel: "結果をシェア",
   resultDelay: 1.8,
@@ -588,6 +588,8 @@ if (typeof module !== "undefined" && module.exports) { module.exports = QuizLogi
     $("qText").textContent = q.q;
     $("barFill").style.width = ((current) / Q.length * 100) + "%";
     var box = $("choices");
+    var ae = document.activeElement;
+    var hadFocus = !!ae && (box.contains(ae) || ae === $("startBtn"));
     box.innerHTML = "";
     box.setAttribute("aria-label", q.q);
     var keys = "ABCD";
@@ -603,6 +605,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = QuizLogi
       b.addEventListener("click", function () { choose(i); });
       box.appendChild(b);
     });
+    if (hadFocus && box.firstChild) box.firstChild.focus({ preventScroll: true });
     var colEl = $("quizCol");
     if (!reduceMotion) { colEl.classList.remove("pop"); void colEl.offsetWidth; colEl.classList.add("pop"); }
     fit(colEl);
