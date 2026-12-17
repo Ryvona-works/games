@@ -95,6 +95,7 @@
   .c2 { --accent: #b9502b; --tint: #f8ece2; }
   .c3 { --accent: #2f5d50; --tint: #e6ede3; }
   .c4 { --accent: #c2335a; --tint: #fbe8ee; }
+  .c5 { --accent: #7d5526; --tint: #f5ead9; }
 
   footer {
     margin-top: 24px;
@@ -105,10 +106,12 @@
   }
   footer p { margin: 0 0 2px; }
 
-  /* 横向きのスマホ・タブレット・PC：2列（見本が4本なので、3列だと1枚だけ余る。4列は幅が狭く、文の終わりの「。」だけが次の行に落ちた。2026-12-12 見本4を足した） */
+  /* 横向きのスマホ・タブレット・PC：2列。5枚目は横長にして2列分に広げる */
   @media (min-width: 760px) {
     .cards { grid-template-columns: repeat(2, 1fr); }
     .body { padding: 12px 14px 16px; }
+    .card.c5 { grid-column: 1 / -1; flex-direction: row; }
+    .c5 .band { width: 46%; height: auto; min-height: 100%; flex: none; }
   }
   @media (min-width: 900px) {
     .wrap { padding-top: 48px; max-width: 880px; }
@@ -258,6 +261,33 @@
           <dd>お会計のときのくじや、イベントの抽選に。</dd>
         </dl>
         <a class="play" href="sample4/">遊んでみる <span aria-hidden="true">→</span></a>
+      </div>
+    </li>
+
+    <li class="card c5">
+      <span class="band" aria-hidden="true">
+        <svg viewBox="0 0 400 92" preserveAspectRatio="xMidYMid slice">
+          <rect width="400" height="92" fill="#2b2826"/>
+          <g stroke="#3a3531" stroke-width="1.5"><path d="M20 0 l-14 92 M96 0 l-14 92 M316 0 l-14 92 M392 0 l-14 92"/></g>
+          <g>
+            <g transform="translate(112 46) rotate(-4) scale(.86)"><rect x="-19" y="-27" width="38" height="54" rx="5" fill="#c69c68"/><path d="M-19 -17 h38" stroke="#9d7546" stroke-width="1.6" stroke-dasharray="4 3"/><circle cy="5" r="10" fill="#b48a57"/><path d="M0 14 v-12" stroke="#8a653a" stroke-width="1.5" stroke-linecap="round"/><g fill="#8a653a"><ellipse cy="-2" rx="1.7" ry="3.2"/><ellipse cx="-3.2" cy="2.4" rx="1.6" ry="3.2" transform="rotate(-32 -3.2 2.4)"/><ellipse cx="3.2" cy="2.4" rx="1.6" ry="3.2" transform="rotate(32 3.2 2.4)"/><ellipse cx="-3.2" cy="7.6" rx="1.6" ry="3.2" transform="rotate(-32 -3.2 7.6)"/><ellipse cx="3.2" cy="7.6" rx="1.6" ry="3.2" transform="rotate(32 3.2 7.6)"/></g></g>
+            <g transform="translate(157 46) scale(.86)"><rect x="-19" y="-27" width="38" height="54" rx="5" fill="#fbf6ec" stroke="#e8b54d" stroke-width="2.5"/><circle r="12" fill="#b88452" stroke="#6f4d2c" stroke-width="1.8"/><circle r="4.2" fill="#fbf6ec" stroke="#6f4d2c" stroke-width="1.6"/></g>
+            <g transform="translate(200 46) scale(.86)"><rect x="-19" y="-27" width="38" height="54" rx="5" fill="#c69c68"/><path d="M-19 -17 h38" stroke="#9d7546" stroke-width="1.6" stroke-dasharray="4 3"/><circle cy="5" r="10" fill="#b48a57"/><path d="M0 14 v-12" stroke="#8a653a" stroke-width="1.5" stroke-linecap="round"/><g fill="#8a653a"><ellipse cy="-2" rx="1.7" ry="3.2"/><ellipse cx="-3.2" cy="2.4" rx="1.6" ry="3.2" transform="rotate(-32 -3.2 2.4)"/><ellipse cx="3.2" cy="2.4" rx="1.6" ry="3.2" transform="rotate(32 3.2 2.4)"/><ellipse cx="-3.2" cy="7.6" rx="1.6" ry="3.2" transform="rotate(-32 -3.2 7.6)"/><ellipse cx="3.2" cy="7.6" rx="1.6" ry="3.2" transform="rotate(32 3.2 7.6)"/></g></g>
+            <g transform="translate(243 46) scale(.86)"><rect x="-19" y="-27" width="38" height="54" rx="5" fill="#fbf6ec" stroke="#e8b54d" stroke-width="2.5"/><circle r="12" fill="#b88452" stroke="#6f4d2c" stroke-width="1.8"/><circle r="4.2" fill="#fbf6ec" stroke="#6f4d2c" stroke-width="1.6"/></g>
+            <g transform="translate(288 46) rotate(4) scale(.86)"><rect x="-19" y="-27" width="38" height="54" rx="5" fill="#c69c68"/><path d="M-19 -17 h38" stroke="#9d7546" stroke-width="1.6" stroke-dasharray="4 3"/><circle cy="5" r="10" fill="#b48a57"/><path d="M0 14 v-12" stroke="#8a653a" stroke-width="1.5" stroke-linecap="round"/><g fill="#8a653a"><ellipse cy="-2" rx="1.7" ry="3.2"/><ellipse cx="-3.2" cy="2.4" rx="1.6" ry="3.2" transform="rotate(-32 -3.2 2.4)"/><ellipse cx="3.2" cy="2.4" rx="1.6" ry="3.2" transform="rotate(32 3.2 2.4)"/><ellipse cx="-3.2" cy="7.6" rx="1.6" ry="3.2" transform="rotate(-32 -3.2 7.6)"/><ellipse cx="3.2" cy="7.6" rx="1.6" ry="3.2" transform="rotate(32 3.2 7.6)"/></g></g>
+          </g>
+        </svg>
+      </span>
+      <div class="body">
+        <p class="shop">パン工房 むぎとこね（架空）</p>
+        <h2>パンの神経衰弱</h2>
+        <dl>
+          <dt>遊び方</dt>
+          <dd>2枚ずつめくって、同じパンをそろえます。9手で何組そろうかで、称号と景品が変わります。</dd>
+          <dt>向いている使い方</dt>
+          <dd>商品の名前と見た目を覚えてもらう企画に。</dd>
+        </dl>
+        <a class="play" href="sample5/">遊んでみる <span aria-hidden="true">→</span></a>
       </div>
     </li>
   </ul>
