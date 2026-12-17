@@ -1327,7 +1327,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = Roulette
   if (window.top !== window.self) {
     try { if (!okHost(window.top.location.hostname)) allowed = false; } catch (e) { allowed = false; }
   }
-  var miss = 0; // 見えない回が3回続いたら足す（ゲームが大写しの間だけ自分の表示を隠すため。2026-12-12 デミング：見本4のズームで2つ出た。2回だと遅い端末で余裕が0.6秒しかない）
+  var miss = 0;
   function credit() {
     var t = document.body ? document.body.innerText || '' : '';
     if (t.indexOf('Sample by Ryvona') >= 0) { miss = 0; return; }
@@ -1342,7 +1342,7 @@ if (typeof module !== "undefined" && module.exports) { module.exports = Roulette
     var b = document.createElement('div');
     b.id = 'ryvona-guard';
     b.textContent = 'このページは Ryvona の見本を無断で転載したものです。';
-    if (OK[0]) { // ホスト名は折り返さない（2026-12-12 デミング。折れないハイフン U+2011 はコピーすると別のホスト名になったのでやめた）
+    if (OK[0]) {
       var h = document.createElement('span'); h.style.whiteSpace = 'nowrap'; h.textContent = OK[0];
       b.appendChild(document.createTextNode('本物は ')); b.appendChild(h); b.appendChild(document.createTextNode(' で遊べます。'));
     }

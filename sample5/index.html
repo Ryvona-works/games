@@ -1,0 +1,1104 @@
+<!-- © 2026 Ryvona. このゲームは Ryvona の見本です。無断での転載・再配布・改変・販売を禁じます。 -->
+<!doctype html>
+<html lang="ja">
+<head>
+<meta name="copyright" content="© 2026 Ryvona. このゲームは Ryvona の見本です。無断での転載・再配布・改変・販売を禁じます。">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#2b2826">
+<title>ミニゲーム</title>
+<script id="game-config">
+const CONFIG = {
+  shopName: "パン工房 むぎとこね",
+  eventName: "パンの神経衰弱",
+  cards: 12,
+  products: [
+    { name: "ロールパン", shape: "roll",     color: "#e0a75e", note: "バターの香りの、ふんわりやわらかい生地", image: "" },
+    { name: "メロンパン", shape: "bun",      color: "#e9c64f", note: "外はさっくり、中はふんわり",             image: "" },
+    { name: "食パン",     shape: "loaf",     color: "#ead2a4", note: "しっとりもちもち。毎朝の定番です",       image: "" },
+    { name: "あんパン",   shape: "dot",      color: "#a9652f", note: "つぶあんがたっぷり入っています",         image: "" },
+    { name: "カレーパン", shape: "oval",     color: "#c8873a", note: "サクサクの衣に、中辛のカレー",           image: "" },
+    { name: "ベーグル",   shape: "ring",     color: "#b88452", note: "むっちりとした、かみごたえのある生地",   image: "" },
+    { name: "ねじりパン", shape: "twist",    color: "#cf7d3c", note: "シナモンシュガーの甘い香り",             image: "" },
+    { name: "バゲット",   shape: "baguette", color: "#d8a85a", note: "パリッと香ばしい皮と、軽い中身",         image: "" }
+  ],
+  previewSeconds: 0.7,
+  moveLimit: 9,
+  timeLimit: 0,
+  flipBackSeconds: 0.8,
+  ranks: [
+    { minPairs: 6, title: "パン職人級！",       prize: "お好きなパン1個 無料" },
+    { minPairs: 4, title: "常連さん級！",       prize: "ドリンク 100円引き" },
+    { minPairs: 0, title: "ナイスチャレンジ！", prize: "オリジナルステッカー" }
+  ],
+  prize: {
+    enabled: true,
+    label: "景品",
+    note: "本日かぎり使えます",
+    staff: "この画面をスタッフに見せてね",
+    rule: "たくさんそろえるほど、いい景品に！"
+  },
+  dailyLimit: false,
+  colors: {
+    board: "#2b2826",
+    grain: "#34302d",
+    kraft: "#c69c68",
+    kraftDark: "#9d7546",
+    face: "#fbf6ec",
+    ink: "#2a211b",
+    light: "#f3e8d6",
+    main: "#e8b54d",
+    onMain: "#2a211b"
+  },
+  sampleNotice: "※ 架空のお店の見本です",
+  texts: {
+    lead: "同じパンを2枚そろえよう",
+    rule: "カードは{cards}枚（{pairs}組）。2枚めくって1手。{max}手で何組そろえられるかな？",
+    ruleFree: "{cards}枚のカードから、同じパンの組を見つけてね。全部そろえられるかな？",
+    start: "はじめる",
+    noLimit: "時間の制限はありません",
+    withLimit: "制限時間は {sec}秒です",
+    preview: "一瞬だけ見えるよ！",
+    go: "スタート！",
+    moves: "手数",
+    movesLeft: "あと",
+    movesUnit: "手",
+    pairs: "そろった",
+    time: "時間",
+    timeLeft: "のこり",
+    clear: "全部そろいました！",
+    timeUp: "時間切れ",
+    clearSummary: "{moves}手・{time}でそろえました",
+    over: "おしまい！",
+    score: "{pairs}組中 {found}組でした",
+    overSummary: "{moves}手・{time}の挑戦でした",
+    metaTime: "日時",
+    metaCode: "確認番号",
+    listTitle: "今日そろえたパン",
+    listEmpty: "そろえたパンはありません",
+    retry: "もう一度あそぶ",
+    noteLimit: "参加は1日1回まで",
+    limitDone: "参加は1日1回です。また明日どうぞ！",
+    limitRevisit: "今日はもう遊びました。また明日どうぞ！",
+    card: "カード"
+  },
+  credit: "Sample by Ryvona",
+  storageKey: "mugitokone-memory-today"
+};
+</script>
+<script id="game-logic">
+const MemoryLogic = (function () {
+  var SHAPES = ["roll", "crescent", "bun", "loaf", "dot", "oval", "ring", "twist", "baguette"];
+  var CARD_COUNTS = [8, 12, 16];
+  var NAME_MAX = 8;
+  var U32 = 4294967296;
+  function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function len(s) { return Array.from(String(s)).length; }
+  function show(v) { return typeof v === "string" ? "\"" + v + "\"" : String(v); }
+  function cardCount(v) { return CARD_COUNTS.indexOf(v) >= 0 ? v : 0; }
+  function partLimit(cards) { return cards === 16 ? 5 : 6; }
+  function toSeconds(v) { return typeof v === "number" && isFinite(v) && v > 0 ? v : 0; }
+  function nameParts(name) { return String(name).trim().split(/ +/); }
+  function safeIndex(v, n) {
+    if (typeof v !== "number" || v !== v) return 0;
+    v = Math.floor(v);
+    if (v < 0) return 0;
+    if (v >= n) return n - 1;
+    return v;
+  }
+  function makeRandIndex(nextUint32) {
+    return function (n) {
+      n = Math.floor(n);
+      if (!(n > 1)) return 0;
+      var limit = Math.floor(U32 / n) * n;
+      for (var t = 0; t < 64; t++) {
+        var u;
+        try { u = nextUint32(); } catch (e) { return 0; }
+        if (typeof u !== "number" || !(u >= 0) || u >= U32 || u !== Math.floor(u)) return 0;
+        if (u < limit) return u % n;
+      }
+      return 0;
+    };
+  }
+  function deal(pairs, randIndex) {
+    pairs = typeof pairs === "number" && isFinite(pairs) ? Math.max(0, Math.floor(pairs)) : 0;
+    var deck = [];
+    for (var k = 0; k < pairs; k++) deck.push(k, k);
+    for (var i = deck.length - 1; i > 0; i--) {
+      var r;
+      try { r = typeof randIndex === "function" ? randIndex(i + 1) : 0; } catch (e) { r = 0; }
+      var j = safeIndex(r, i + 1);
+      var tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+    }
+    return deck;
+  }
+  function newGame(deck) {
+    var d = Array.isArray(deck) ? deck.slice() : [];
+    var m = [];
+    for (var i = 0; i < d.length; i++) m.push(false);
+    return { deck: d, matched: m, open: [], moves: 0, found: 0, pairs: Math.floor(d.length / 2) };
+  }
+  function isPair(deck, a, b) {
+    if (!Array.isArray(deck) || a === b) return false;
+    if (!(a >= 0 && a < deck.length && b >= 0 && b < deck.length)) return false;
+    return deck[a] === deck[b];
+  }
+  function flip(g, i) {
+    if (!g || !Array.isArray(g.deck)) return "bad";
+    if (typeof i !== "number" || i !== Math.floor(i) || i < 0 || i >= g.deck.length) return "bad";
+    if (g.open.length >= 2) return "busy";
+    if (g.matched[i]) return "matched";
+    if (g.open.indexOf(i) >= 0) return "same";
+    g.open.push(i);
+    if (g.open.length === 1) return "first";
+    g.moves++;
+    var a = g.open[0], b = g.open[1];
+    if (isPair(g.deck, a, b)) {
+      g.matched[a] = true; g.matched[b] = true; g.found++; g.open = [];
+      return g.found >= g.pairs ? "clear" : "match";
+    }
+    return "miss";
+  }
+  function hide(g) { if (g) g.open = []; }
+  function isClear(g) { return !!g && g.pairs > 0 && g.found >= g.pairs; }
+  function toMoves(v) { return typeof v === "number" && isFinite(v) && v >= 1 ? Math.floor(v) : 0; }
+  function isOver(g, limit) { return !!g && limit > 0 && g.moves >= limit && !isClear(g); }
+  function pairsNeeded(rank) {
+    var v = isObj(rank) ? rank.minPairs : NaN;
+    return typeof v === "number" && isFinite(v) && v >= 0 && v === Math.floor(v) ? v : NaN;
+  }
+  function rankFor(ranks, found) {
+    if (!Array.isArray(ranks) || typeof found !== "number" || !(found >= 0)) return null;
+    var hit = null;
+    ranks.forEach(function (r) { var v = pairsNeeded(r); if (found >= v && (!hit || v > pairsNeeded(hit))) hit = r; });
+    return hit;
+  }
+  function prizeFor(prize, rank) {
+    if (!isObj(prize) || prize.enabled !== true || !isObj(rank) || typeof rank.prize !== "string") return "";
+    return rank.prize.trim();
+  }
+  var CODE_CHARS = "ACDEFGHJKMNPQRTUVWXY34679";
+  function makeCode(randU32, length) {
+    var n = CODE_CHARS.length, block = Math.floor(4294967296 / n), lim = block * n, out = "";
+    for (var i = 0; i < length; i++) {
+      var v = -1;
+      for (var t = 0; t < 64 && v < 0; t++) {
+        var x;
+        try { x = randU32(); } catch (e) { x = NaN; }
+        if (typeof x === "number" && x >= 0 && x < lim && x === Math.floor(x)) v = x;
+      }
+      out += CODE_CHARS.charAt(Math.floor((v < 0 ? 0 : v) / block));
+    }
+    return out;
+  }
+  function imageKind(v) {
+    if (typeof v !== "string" || v.trim() === "") return "none";
+    return /^data:image\/[a-z0-9.+-]+[;,]/i.test(v.trim()) ? "data" : "other";
+  }
+  function formatTime(sec) {
+    sec = typeof sec === "number" && isFinite(sec) && sec > 0 ? Math.floor(sec) : 0;
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function checkConfig(cfg) {
+    var errs = [];
+    if (!isObj(cfg)) return ["設定（CONFIG）がありません。形が違います。"];
+    var n = cardCount(cfg.cards);
+    if (!n) errs.push("設定の cards（カードの枚数）が違います。8・12・16 のどれかを、数で書いてください（今は " + show(cfg.cards) + "）。");
+    var pairs = n / 2;
+    var p = cfg.products;
+    if (!Array.isArray(p)) {
+      errs.push("設定の products（商品）が違います。[ … ] の中に商品を書いてください。");
+      return errs;
+    }
+    if (p.length === 0) { errs.push("設定の products（商品）が空です。商品を書いてください。"); return errs; }
+    if (n && p.length < pairs) errs.push("設定の products（商品）の数が足りません。カードが " + n + " 枚のときは " + pairs + " 個要ります（今は " + p.length + " 個）。");
+    var used = p.slice(0, n ? pairs : p.length);
+    var lim = partLimit(n), names = {}, looks = {};
+    used.forEach(function (g, i) {
+      var at = "設定の products の " + (i + 1) + " 番目";
+      if (!isObj(g)) { errs.push(at + "が違います。{ … } の形で書いてください。"); return; }
+      if (typeof g.name !== "string" || g.name.trim() === "") errs.push(at + "の name（商品名）がありません。");
+      else {
+        var parts = nameParts(g.name), total = 0;
+        parts.forEach(function (s) { total += len(s); });
+        if (total > NAME_MAX) errs.push(at + "の name（商品名）が長すぎます。全角" + NAME_MAX + "字までにしてください（今は " + total + " 字）。");
+        if (parts.length > 2) errs.push(at + "の name（商品名）の半角スペースが多すぎます。1つまでにしてください。");
+        parts.forEach(function (s) {
+          if (len(s) > lim) errs.push(at + "の name（商品名）の「" + s + "」が長すぎます。カードが " + (n || "?") + " 枚のときは、半角スペースの間を全角" + lim + "字までにしてください。");
+        });
+        var key = parts.join(" ");
+        if (names[key]) errs.push(at + "の name（商品名）が、" + names[key] + " 番目の商品と同じです。違う名前にしてください。");
+        else names[key] = i + 1;
+      }
+      var shapeOk = SHAPES.indexOf(g.shape) >= 0;
+      if (!shapeOk) errs.push(at + "の shape（図形）が違います。" + SHAPES.join("・") + " のどれかにしてください（今は " + show(g.shape) + "）。");
+      var colorOk = typeof g.color === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(g.color);
+      if (!colorOk) errs.push(at + "の color（図形の色）が違います。\"#rrggbb\" の形で書いてください。");
+      if (shapeOk && colorOk) {
+        var look = g.shape + "|" + g.color.toLowerCase();
+        if (looks[look]) errs.push(at + "の shape と color の組み合わせが、" + looks[look] + " 番目の商品と同じです。見分けられるように、どちらかを変えてください。");
+        else looks[look] = i + 1;
+      }
+    });
+    if (cfg.prize !== undefined && !isObj(cfg.prize)) errs.push("設定の prize（景品）が違います。{ … } の形で書いてください。");
+    if (!Array.isArray(cfg.ranks) || !cfg.ranks.length) errs.push("設定の ranks（称号と景品）が違います。[ … ] の中に、1つ以上書いてください。");
+    else {
+      var prev = Infinity, anyPrize = false, mv = toMoves(cfg.moveLimit);
+      cfg.ranks.forEach(function (r, i) {
+        var at = "設定の ranks の " + (i + 1) + " 番目", v = pairsNeeded(r);
+        if (!isObj(r)) { errs.push(at + "が違います。{ … } の形で書いてください。"); return; }
+        if (!(v >= 0)) errs.push(at + "の minPairs（組の数）が違います。0以上の整数で書いてください（今は " + show(r.minPairs) + "）。");
+        else {
+          if (n && v > pairs) errs.push(at + "の minPairs（組の数）が大きすぎます。カードが " + n + " 枚のときは " + pairs + " 組までです（今は " + v + "）。");
+          else if (mv && v > mv) errs.push("設定の moveLimit（めくれる回数）が少なすぎます。ranks の " + (i + 1) + " 番目の " + v + " 組には、" + v + " 手以上要ります（今は " + mv + "）。");
+          if (v >= prev) errs.push(at + "の minPairs（組の数）は、上の行より小さくしてください（今は " + v + "）。");
+          prev = v;
+        }
+        if (typeof r.title !== "string" || r.title.trim() === "") errs.push(at + "の title（称号）がありません。");
+        if (r.prize !== undefined && typeof r.prize !== "string") errs.push(at + "の prize（景品）が違います。\" \" で囲んで書いてください。");
+        else if (r.prize && r.prize.trim()) anyPrize = true;
+      });
+      if (isObj(cfg.prize) && cfg.prize.enabled === true && !anyPrize) errs.push("設定の prize が true ですが、ranks に景品が1つもありません。景品を書くか、enabled を false にしてください。");
+    }
+    if (cfg.colors !== undefined && !isObj(cfg.colors)) errs.push("設定の colors（色）が違います。{ … } の形で書いてください。");
+    if (cfg.texts !== undefined && !isObj(cfg.texts)) errs.push("設定の texts（画面の文）が違います。{ … } の形で書いてください。");
+    return errs;
+  }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function formatDateTime(d) { return d.getFullYear() + "/" + pad2(d.getMonth() + 1) + "/" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+  function playedToday(raw, today) {
+    if (typeof raw !== "string" || !raw) return false;
+    var rec;
+    try { rec = JSON.parse(raw); } catch (e) { return false; }
+    return isObj(rec) && rec.day === today;
+  }
+  function parseRecord(raw, today) {
+    if (!playedToday(raw, today)) return null;
+    var rec = JSON.parse(raw), int = function (v) { return typeof v === "number" && isFinite(v) && v >= 0; };
+    var strs = ["title", "gift", "code"].every(function (k) { return typeof rec[k] === "string"; });
+    if (!strs || !int(rec.at) || isNaN(new Date(rec.at).getTime()) || !int(rec.moves) || !int(rec.sec) || !Array.isArray(rec.kinds)) return null;
+    return rec.kinds.every(function (k, i) { return int(k) && k === Math.floor(k) && k < 8 && rec.kinds.indexOf(k) === i; }) ? rec : null;
+  }
+  return { SHAPES: SHAPES, cardCount: cardCount, partLimit: partLimit, toSeconds: toSeconds, nameParts: nameParts,
+           safeIndex: safeIndex, makeRandIndex: makeRandIndex, deal: deal, newGame: newGame, isPair: isPair,
+           flip: flip, hide: hide, isClear: isClear, toMoves: toMoves, isOver: isOver, rankFor: rankFor, prizeFor: prizeFor, makeCode: makeCode, formatDateTime: formatDateTime,
+           imageKind: imageKind, formatTime: formatTime, checkConfig: checkConfig, dayKey: dayKey, playedToday: playedToday, parseRecord: parseRecord };
+})();
+if (typeof module !== "undefined" && module.exports) { module.exports = MemoryLogic; }
+</script>
+<style>
+  :root {
+    --board: #2b2826;
+    --grain: #34302d;
+    --kraft: #c69c68;
+    --kraft-dark: #9d7546;
+    --face: #fbf6ec;
+    --ink: #2a211b;
+    --light: #f3e8d6;
+    --main: #e8b54d;
+    --on-main: #2a211b;
+    --cols: 3; --cw: 90px; --ch: 110px; --fs: 13px; --art: 44px; --gap: 6px;
+    --sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    --round: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    position: fixed; inset: 0;
+    font-family: var(--sans);
+    color: var(--light);
+    background-color: var(--board);
+    background-image:
+      repeating-linear-gradient(100deg, transparent 0 22px, color-mix(in srgb, var(--grain) 80%, transparent) 22px 24px, transparent 24px 61px),
+      repeating-linear-gradient(97deg, transparent 0 37px, color-mix(in srgb, var(--grain) 55%, transparent) 37px 38px, transparent 38px 90px);
+    touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .screen {
+    position: fixed; inset: 0; z-index: 10;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 22px) max(16px, env(safe-area-inset-left, 0px));
+    opacity: 0; visibility: hidden;
+    transition: opacity .3s ease, visibility 0s linear .3s;
+  }
+  .screen.show { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+  .screen:not(.show) { pointer-events: none; }
+  .inner { width: 100%; max-width: 420px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .sample-notice { font-size: 12px; font-weight: 800; line-height: 1.4; text-align: center; }
+  .sample-notice[hidden] { display: none; }
+  .shop {
+    display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: .08em; line-height: 1.4;
+    color: var(--ink); background: var(--light); border-radius: 4px; padding: 2px 12px;
+    word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; max-width: 100%;
+  }
+  h1 {
+    font-family: var(--round); font-weight: 900;
+    font-size: clamp(26px, 8.4vw, 38px); line-height: 1.15; letter-spacing: .04em;
+    word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere;
+  }
+  .btn {
+    display: block; width: 100%; border: 0; cursor: pointer;
+    font-family: var(--round); font-size: 20px; font-weight: 900; letter-spacing: .1em; color: var(--on-main);
+    background: var(--main);
+    padding: 13px 10px; border-radius: 10px;
+    box-shadow: 0 5px 0 color-mix(in srgb, var(--main) 55%, #000);
+    touch-action: manipulation;
+    transition: transform .08s ease, box-shadow .08s ease, opacity .2s ease;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--main) 55%, #000); }
+  .btn:focus-visible { outline: 3px solid var(--light); outline-offset: 3px; }
+  .btn:disabled { cursor: default; opacity: .7; }
+  .btn[hidden] { display: none; }
+  .bag {
+    position: relative; width: 100%; color: var(--ink);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--kraft) 88%, #fff) 0%, var(--kraft) 100%);
+    border-radius: 4px 4px 10px 10px; padding: 26px 20px 20px; text-align: center;
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+  }
+  .bag::before {
+    content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 8px;
+    background: linear-gradient(135deg, transparent 50%, color-mix(in srgb, var(--kraft) 88%, #fff) 50%) 0 0 / 10px 8px repeat-x,
+                linear-gradient(225deg, transparent 50%, color-mix(in srgb, var(--kraft) 88%, #fff) 50%) 0 0 / 10px 8px repeat-x;
+  }
+  .bag::after { content: ""; position: absolute; left: 10px; right: 10px; top: 12px; border-top: 2px dashed color-mix(in srgb, var(--kraft-dark) 70%, transparent); }
+  .bag h1 { margin-top: 8px; }
+  .lead { margin-top: 6px; font-size: 16px; font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; }
+  .deco { display: flex; justify-content: center; gap: 8px; margin: 14px 0 12px; height: 92px; }
+  .deco .mini { width: 70px; height: 88px; border-radius: 8px; position: relative; flex: none; }
+  .deco .mini:nth-child(1) { transform: rotate(-7deg) translateY(4px); }
+  .deco .mini:nth-child(3) { transform: rotate(6deg) translateY(4px); }
+  .rule { font-size: 13px; font-weight: 700; line-height: 1.6; text-align: left; word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; }
+  .sub-note { margin-top: 4px; font-size: 12px; font-weight: 800; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .sub-note[hidden] { display: none; }
+  .bag .btn { margin-top: 12px; }
+  .bag .sample-notice { margin-top: 10px; }
+  .limit-msg { margin-top: 12px; font-size: 14px; font-weight: 900; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .limit-msg[hidden] { display: none; }
+  #gameScreen { overflow: hidden; padding: calc(env(safe-area-inset-top, 0px) + 6px) max(4px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 14px) max(4px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; }
+  .hud { flex: none; position: relative; display: flex; justify-content: center; gap: 6px; padding: 0 4px 6px; }
+  .chip {
+    display: flex; align-items: baseline; gap: 5px; padding: 4px 10px; border-radius: 99px;
+    background: color-mix(in srgb, var(--light) 12%, transparent); border: 1px solid color-mix(in srgb, var(--light) 28%, transparent);
+    font-size: 13px; font-weight: 800; line-height: 1.3; white-space: nowrap;
+  }
+  .chip b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .board { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+  .grid { display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); grid-auto-rows: var(--ch); gap: var(--gap); }
+  .card {
+    position: relative; width: var(--cw); height: var(--ch); border: 0; padding: 0; background: none;
+    perspective: 700px; cursor: pointer; touch-action: manipulation; font: inherit; color: inherit;
+  }
+  .card:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; border-radius: 8px; }
+  .card-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .38s cubic-bezier(.3,.7,.3,1); }
+  .card.open .card-in, .card.matched .card-in { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: 8px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+  .back {
+    background:
+      radial-gradient(circle at 50% 56%, color-mix(in srgb, var(--kraft-dark) 22%, transparent) 0 30%, transparent 31%),
+      repeating-linear-gradient(90deg, transparent 0 5px, color-mix(in srgb, var(--kraft-dark) 14%, transparent) 5px 6px),
+      var(--kraft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kraft-dark) 60%, transparent), 0 3px 0 rgba(0,0,0,.35);
+  }
+  .back::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 16%; background: color-mix(in srgb, var(--kraft-dark) 30%, var(--kraft)); border-bottom: 1px dashed color-mix(in srgb, var(--kraft-dark) 80%, transparent); }
+  .back svg { position: absolute; left: 50%; top: 56%; width: 46%; height: 46%; transform: translate(-50%, -50%); }
+  .front {
+    transform: rotateY(180deg); background: var(--face); color: var(--ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kraft-dark) 55%, transparent), 0 3px 0 rgba(0,0,0,.35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 3px 1px;
+  }
+  .art { flex: none; width: var(--art); height: var(--art); display: block; }
+  .art svg, .art img { display: block; width: 100%; height: 100%; }
+  .art img { object-fit: cover; object-position: 50% 50%; border-radius: 6px; }
+  .nm {
+    display: block; max-width: 100%; font-size: var(--fs); font-weight: 800; line-height: 1.2; text-align: center; letter-spacing: 0;
+    word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere;
+  }
+  .nm span { display: inline-block; }
+  .card.matched .front { box-shadow: inset 0 0 0 3px var(--main), 0 1px 0 rgba(0,0,0,.35); }
+  .front .ok { position: absolute; right: 4px; top: 4px; width: 17px; height: 17px; display: block; }
+  .card.matched { cursor: default; }
+  .card.matched.pop .card-in { animation: pop .42s ease-out; }
+  @keyframes pop { 0% { transform: rotateY(180deg) scale(1); } 45% { transform: rotateY(180deg) scale(1.08); } 100% { transform: rotateY(180deg) scale(1); } }
+  .toast {
+    position: absolute; left: 4px; right: 4px; top: 0; bottom: 6px; z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 99px; background: var(--main); color: var(--on-main);
+    font-family: var(--round); font-size: 17px; font-weight: 900; letter-spacing: .06em; white-space: nowrap;
+    pointer-events: none; opacity: 0; transition: opacity .2s ease;
+  }
+  .toast.on { opacity: 1; }
+  #resultScreen .inner { gap: 12px; }
+  .receipt {
+    width: 100%; color: var(--ink); background: var(--face); border-radius: 6px; padding: 18px 16px 16px; text-align: center;
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+  }
+  .res-head { font-family: var(--round); font-weight: 900; font-size: clamp(21px, 6.8vw, 26px); letter-spacing: .06em; line-height: 1.25; margin-top: 6px; word-break: keep-all; overflow-wrap: anywhere; }
+  .res-sum { margin-top: 4px; font-size: 15px; font-weight: 800; word-break: keep-all; overflow-wrap: anywhere; }
+  .res-rank {
+    display: inline-block; margin-top: 8px; padding: 5px 18px; border-radius: 99px; background: var(--main); color: var(--on-main);
+    font-family: var(--round); font-size: clamp(18px, 5.6vw, 22px); font-weight: 900; letter-spacing: .04em; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .res-rank[hidden] { display: none; }
+  .coupon {
+    margin: 12px 0 0; padding: 12px 10px; border: 2px dashed var(--kraft-dark); border-radius: 8px;
+    background: color-mix(in srgb, var(--kraft) 22%, var(--face));
+  }
+  .coupon[hidden] { display: none; }
+  .cp-name { font-family: var(--round); font-size: 20px; font-weight: 900; line-height: 1.3; word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; }
+  .cp-label { font-size: 12px; font-weight: 900; letter-spacing: .12em; }
+  .cp-meta { margin-top: 8px; padding-top: 7px; border-top: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; font-weight: 800; }
+  .cp-meta p { white-space: nowrap; }
+  .cp-code { letter-spacing: .14em; font-weight: 900; }
+  .cp-note { margin-top: 3px; font-size: 13px; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+  .cp-staff { margin-top: 5px; font-size: 14px; font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; }
+  .receipt .sample-notice { margin-top: 8px; color: var(--ink); }
+  .list-title { margin-top: 14px; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); font-size: 14px; font-weight: 900; }
+  .plist { list-style: none; margin-top: 6px; text-align: left; }
+  .plist li { display: flex; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 1px dotted color-mix(in srgb, var(--ink) 25%, transparent); }
+  .plist li:last-child { border-bottom: 0; }
+  .plist .art { width: 40px; height: 40px; }
+  .plist .pn { font-size: 15px; font-weight: 900; line-height: 1.3; word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; }
+  .plist .pt { font-size: 12px; font-weight: 700; line-height: 1.45; opacity: .85; word-break: keep-all; word-break: auto-phrase; overflow-wrap: anywhere; }
+  .plist .tx { min-width: 0; flex: 1; }
+  .empty { margin-top: 6px; font-size: 13px; font-weight: 700; }
+  .empty[hidden] { display: none; }
+  .res-foot { width: 100%; text-align: center; }
+  .res-msg { font-size: 14px; font-weight: 800; line-height: 1.5; margin-bottom: 8px; word-break: keep-all; overflow-wrap: anywhere; }
+  .res-msg[hidden] { display: none; }
+  .screen.show .receipt { animation: rise .45s cubic-bezier(.2,1.2,.4,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  #errorScreen .inner { justify-content: flex-start; align-items: stretch; background: var(--face); color: var(--ink); border-radius: 12px; padding: 18px; min-height: 0; }
+  .e-title { font-size: 17px; font-weight: 800; line-height: 1.5; color: #a1302f; word-break: keep-all; overflow-wrap: anywhere; }
+  .e-lead { margin: 8px 0 10px; font-size: 13px; line-height: 1.7; }
+  .e-list { padding-left: 1.4em; font-size: 13px; line-height: 1.7; }
+  .e-list li { margin-bottom: 4px; overflow-wrap: anywhere; }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 25; pointer-events: none; }
+  #credit {
+    position: fixed; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 2px); z-index: 40;
+    font-size: 10px; font-weight: 700; letter-spacing: .05em; color: color-mix(in srgb, var(--light) 80%, transparent); pointer-events: none;
+  }
+  @media (max-height: 620px) and (orientation: portrait) {
+    .bag { padding: 22px 16px 16px; }
+    .deco { height: 78px; margin: 10px 0 8px; }
+    .deco .mini { width: 60px; height: 76px; }
+    .btn { padding: 11px 10px; font-size: 19px; }
+    .rule { font-size: 12px; }
+  }
+  @media (orientation: portrait) { .rule { text-align: center; } }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .screen { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
+    .inner { max-width: 760px; }
+    .bag { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: center; text-align: left; padding: 20px 18px 16px; }
+    .bag .t-left { text-align: center; }
+    .bag h1 { font-size: clamp(22px, 4.4vw, 32px); }
+    .deco { margin: 8px 0 0; height: 84px; }
+    .deco .mini { width: 62px; height: 80px; }
+    .rule { font-size: 12px; }
+    .btn { padding: 10px 10px; font-size: 18px; }
+    .bag .btn { margin-top: 8px; }
+    #resultScreen .inner { justify-content: flex-start; }
+    .receipt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 18px; text-align: left; }
+    .receipt .r-left { text-align: center; }
+    .list-title { margin-top: 0; padding-top: 0; border-top: 0; }
+    .res-head { font-size: clamp(19px, 3.4vw, 24px); }
+  }
+  @media (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
+    .bag h1 { font-size: 22px; }
+    .lead { font-size: 14px; }
+    .deco .mini { width: 54px; height: 70px; }
+    .deco { height: 74px; gap: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card-in, .card.open .card-in, .card.matched .card-in { transform: none !important; transition: none; animation: none !important; }
+    .front { transform: none; opacity: 0; transition: opacity .2s linear; }
+    .back { transition: opacity .2s linear; }
+    .card.open .front, .card.matched .front { opacity: 1; }
+    .card.open .back, .card.matched .back { opacity: 0; }
+    .deco .front { opacity: 1; }
+    .screen, .screen.show { transition: none; }
+    .screen.show .receipt { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <section id="titleScreen" class="screen" aria-label="タイトルの画面">
+    <div class="inner">
+      <div class="bag">
+        <div class="t-left">
+          <p class="shop" data-config="shopName"></p>
+          <h1 data-config="eventName"></h1>
+          <p class="lead" id="lead"></p>
+          <div class="deco" id="deco" aria-hidden="true"></div>
+        </div>
+        <div class="t-right">
+          <p class="rule" id="rule"></p>
+          <p class="sub-note" id="timeNote"></p>
+          <p class="sub-note" id="prizeRule" hidden></p>
+          <p class="sub-note" id="limitNote" hidden></p>
+          <button class="btn" id="startBtn" type="button"></button>
+          <p class="limit-msg" id="titleLimitMsg" hidden></p>
+          <p class="sample-notice" data-notice></p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="gameScreen" class="screen" aria-label="遊ぶ画面">
+    <div class="hud" id="hud">
+      <p class="chip"><span id="lbMoves"></span><b id="moves">0</b></p>
+      <p class="chip"><span id="lbPairs"></span><b id="found">0</b>/<span id="pairsTotal"></span></p>
+      <p class="chip"><span id="lbTime"></span><b id="time">0:00</b></p>
+      <p class="toast" id="toast" aria-live="polite"></p>
+    </div>
+    <div class="board" id="board">
+      <div class="grid" id="grid"></div>
+    </div>
+  </section>
+  <section id="resultScreen" class="screen" aria-label="結果の画面" aria-live="polite">
+    <div class="inner">
+      <div class="receipt">
+        <div class="r-left">
+          <p class="shop" data-config="shopName"></p>
+          <p class="res-head" id="resHead"></p>
+          <p class="res-rank" id="resRank" hidden></p>
+          <p class="res-sum" id="resSum"></p>
+          <div class="coupon" id="coupon" hidden>
+            <p class="cp-label" id="cpLabel"></p>
+            <p class="cp-name" id="cpName"></p>
+            <p class="cp-note" id="cpNote"></p>
+            <p class="cp-staff" id="cpStaff"></p>
+            <div class="cp-meta"><p><span id="cpTimeL"></span> <span id="cpTime"></span></p><p><span id="cpCodeL"></span> <span class="cp-code" id="cpCode"></span></p></div>
+          </div>
+          <p class="sample-notice" data-notice></p>
+        </div>
+        <div class="r-right">
+          <p class="list-title" id="listTitle"></p>
+          <ul class="plist" id="plist"></ul>
+          <p class="empty" id="listEmpty" hidden></p>
+        </div>
+      </div>
+      <div class="res-foot">
+        <p class="res-msg" id="resMsg" hidden></p>
+        <button class="btn" id="retryBtn" type="button"></button>
+      </div>
+    </div>
+  </section>
+  <section id="errorScreen" class="screen" aria-label="設定の間違い" role="alert">
+    <div class="inner">
+      <p class="e-title">設定（CONFIG）に間違いがあるため、ゲームを始められません</p>
+      <p class="e-lead">このファイルの上の方にある CONFIG の、次の所を直してください。</p>
+      <ul class="e-list" id="errList"></ul>
+    </div>
+  </section>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="credit"></div>
+<script id="game-main">
+(function () {
+  "use strict";
+  var C = (typeof CONFIG !== "undefined" && CONFIG && typeof CONFIG === "object") ? CONFIG : null, L = MemoryLogic;
+  var $ = function (id) { return document.getElementById(id); };
+  var reduceMotion = false;
+  try { reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var SCREENS = ["titleScreen", "gameScreen", "resultScreen", "errorScreen"];
+  function show(id) {
+    SCREENS.forEach(function (s) {
+      var on = s === id;
+      $(s).classList.toggle("show", on);
+      if (on) $(s).removeAttribute("inert"); else $(s).setAttribute("inert", "");
+      if (on) $(s).scrollTop = 0;
+    });
+  }
+  $("credit").textContent = C && typeof C.credit === "string" ? C.credit : "";
+  var problems = L.checkConfig(C);
+  if (problems.length) {
+    problems.forEach(function (m) { var li = document.createElement("li"); li.textContent = m; $("errList").appendChild(li); });
+    if (window.console && console.warn) console.warn("CONFIG に間違いがあります:\n" + problems.join("\n"));
+    show("errorScreen");
+    return;
+  }
+  var T = (C.texts && typeof C.texts === "object") ? C.texts : {};
+  function txt(k, def) { return typeof T[k] === "string" ? T[k] : def; }
+  function fill(s, map) {
+    return String(s).replace(/\{(\w+)\}/g, function (m, k) {
+      return Object.prototype.hasOwnProperty.call(map, k) ? String(map[k]) : m;
+    });
+  }
+  var col = (C.colors && typeof C.colors === "object") ? C.colors : {};
+  var rootStyle = document.documentElement.style;
+  [["--board", col.board], ["--grain", col.grain], ["--kraft", col.kraft], ["--kraft-dark", col.kraftDark], ["--face", col.face],
+   ["--ink", col.ink], ["--light", col.light], ["--main", col.main], ["--on-main", col.onMain]].forEach(function (p) {
+    if (typeof p[1] === "string" && p[1]) rootStyle.setProperty(p[0], p[1]);
+  });
+  document.title = String(C.eventName || "") + "｜" + String(C.shopName || "");
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta && col.board) themeMeta.setAttribute("content", col.board);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-config]"), function (el) {
+    el.textContent = C[el.getAttribute("data-config")] || "";
+  });
+  var notice = typeof C.sampleNotice === "string" ? C.sampleNotice.trim() : "";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-notice]"), function (el) {
+    el.textContent = notice;
+    el.hidden = !notice;
+  });
+  var N = C.cards, PAIRS = N / 2;
+  var products = C.products.slice(0, PAIRS);
+  var previewSec = L.toSeconds(C.previewSeconds);
+  var timeLimit = L.toSeconds(C.timeLimit);
+  var moveLimit = L.toMoves(C.moveLimit);
+  var flipBackMs = Math.round((L.toSeconds(C.flipBackSeconds) || 0.8) * 1000);
+  var prize = C.prize && typeof C.prize === "object" && C.prize.enabled === true ? C.prize : null;
+  var maxPart = 3, maxLines = 1;
+  products.forEach(function (p) {
+    var parts = L.nameParts(p.name);
+    maxLines = Math.max(maxLines, parts.length);
+    parts.forEach(function (s) { maxPart = Math.max(maxPart, Array.from(s).length); });
+  });
+  function shade(hex, k) {
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || ""));
+    if (!m) return "#5a4030";
+    var h = m[1].length === 3 ? m[1].replace(/(.)/g, "$1$1") : m[1];
+    var v = parseInt(h, 16), r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+    var f = function (c) { return Math.max(0, Math.min(255, Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k))); };
+    return "rgb(" + f(r) + "," + f(g) + "," + f(b) + ")";
+  }
+  function chord(cx, cy, r, a, o) {
+    var t = a * Math.PI / 180, dx = Math.cos(t), dy = Math.sin(t), nx = -dy, ny = dx;
+    var h = Math.sqrt(Math.max(0, r * r - o * o)), px = cx + nx * o, py = cy + ny * o;
+    return "M" + (px - dx * h).toFixed(1) + " " + (py - dy * h).toFixed(1) + "L" + (px + dx * h).toFixed(1) + " " + (py + dy * h).toFixed(1);
+  }
+  function shapeSVG(shape, color) {
+    var c = color || "#d9a25b", d = shade(c, -0.42), hi = shade(c, 0.35);
+    var st = ' stroke="' + d + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+    var body = "";
+    switch (shape) {
+      case "roll":
+        body = '<g transform="rotate(-14 32 33)"><path d="M4 35 Q10 25 19 23 Q25 15 32 15 Q39 15 45 23 Q54 25 60 35 Q54 44 45 46 Q39 52 32 52 Q25 52 19 46 Q10 44 4 35 Z" fill="' + c + '"' + st + '/>' +
+               '<path d="M19 23 Q25 34 19 46 M45 23 Q39 34 45 46" fill="none"' + st + '/>' +
+               '<path d="M27 22 Q32 19 37 22" fill="none" stroke="' + hi + '" stroke-width="2.6" stroke-linecap="round"/></g>';
+        break;
+      case "crescent":
+        body = '<path d="M7 46 Q10 22 32 16 Q54 22 57 46 Q50 41 45 47 Q39 39 32 39 Q25 39 19 47 Q14 41 7 46 Z" fill="' + c + '"' + st + '/>' +
+               '<path d="M22 22 Q26 32 23 43 M42 22 Q38 32 41 43 M32 17 L32 38" fill="none"' + st + '/>';
+        break;
+      case "bun":
+        var lines = "";
+        [-12, -4, 4, 12].forEach(function (o) { lines += chord(32, 34, 23, 45, o) + chord(32, 34, 23, -45, o); });
+        body = '<circle cx="32" cy="34" r="24" fill="' + c + '"' + st + '/><path d="' + lines + '" fill="none" stroke="' + d + '" stroke-width="1.8" stroke-linecap="round"/>';
+        break;
+      case "loaf":
+        body = '<path d="M13 55 L13 31 Q8 15 22 14 Q27 8 32 12 Q37 8 42 14 Q56 15 51 31 L51 55 Z" fill="' + shade(c, -0.25) + '"' + st + '/>' +
+               '<path d="M18 51 L18 31 Q14 20 24 19 Q28 14 32 17 Q36 14 40 19 Q50 20 46 31 L46 51 Z" fill="' + hi + '"/>';
+        break;
+      case "dot":
+        body = '<circle cx="32" cy="34" r="24" fill="' + c + '"' + st + '/><circle cx="32" cy="32" r="5" fill="' + d + '"/>' +
+               '<ellipse cx="27" cy="28" rx="1.6" ry="1" fill="' + hi + '"/><ellipse cx="37" cy="29" rx="1.6" ry="1" fill="' + hi + '"/><ellipse cx="33" cy="25" rx="1.6" ry="1" fill="' + hi + '"/>' +
+               '<path d="M18 22 Q24 15 32 14" fill="none" stroke="' + hi + '" stroke-width="2.4" stroke-linecap="round"/>';
+        break;
+      case "oval":
+        var crumbs = "";
+        [[20, 32], [28, 26], [37, 27], [45, 32], [24, 40], [33, 36], [41, 41], [30, 45], [17, 39], [47, 39]].forEach(function (p) {
+          crumbs += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.7" fill="' + d + '"/>';
+        });
+        body = '<ellipse cx="32" cy="35" rx="27" ry="17" transform="rotate(-12 32 35)" fill="' + c + '"' + st + '/>' + crumbs;
+        break;
+      case "ring":
+        body = '<path d="M32 9 A24 24 0 1 1 31.99 9 Z M32 25 A8 8 0 1 0 32.01 25 Z" fill="' + c + '" fill-rule="evenodd"' + st + '/>' +
+               '<path d="M16 22 Q22 14 32 13" fill="none" stroke="' + hi + '" stroke-width="2.6" stroke-linecap="round"/>';
+        break;
+      case "twist":
+        body = '<g transform="rotate(-40 32 32)">' +
+               '<ellipse cx="13" cy="32" rx="9" ry="8" fill="' + c + '"' + st + '/><ellipse cx="25" cy="32" rx="9" ry="9" fill="' + c + '"' + st + '/>' +
+               '<ellipse cx="39" cy="32" rx="9" ry="9" fill="' + c + '"' + st + '/><ellipse cx="51" cy="32" rx="9" ry="8" fill="' + c + '"' + st + '/>' +
+               '<path d="M20 26 Q25 32 20 38 M33 25 Q38 32 33 39 M46 26 Q51 32 46 38" fill="none" stroke="' + d + '" stroke-width="2" stroke-linecap="round"/></g>';
+        break;
+      case "baguette":
+        body = '<g transform="rotate(-35 32 32)"><rect x="3" y="24" width="58" height="16" rx="8" fill="' + c + '"' + st + '/>' +
+               '<path d="M14 28 L20 36 M26 28 L32 36 M38 28 L44 36 M50 28 L55 35" fill="none" stroke="' + hi + '" stroke-width="2.6" stroke-linecap="round"/></g>';
+        break;
+      default:
+        body = '<circle cx="32" cy="32" r="22" fill="' + c + '"' + st + '/>';
+    }
+    return '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' + body + "</svg>";
+  }
+  function makeArt(p) {
+    var box = document.createElement("span");
+    box.className = "art";
+    var fallback = function () { box.innerHTML = shapeSVG(p.shape, p.color); };
+    if (L.imageKind(p.image) === "data") {
+      var img = document.createElement("img");
+      img.alt = "";
+      img.decoding = "async";
+      img.draggable = false;
+      img.addEventListener("error", fallback);
+      img.src = p.image.trim();
+      box.appendChild(img);
+    } else fallback();
+    return box;
+  }
+  function makeName(cls, name) {
+    var el = document.createElement("span");
+    el.className = cls;
+    L.nameParts(name).forEach(function (s, k) {
+      if (k) el.appendChild(document.createTextNode(" "));
+      var sp = document.createElement("span"); sp.textContent = s; el.appendChild(sp);
+    });
+    return el;
+  }
+  var BACK_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><g fill="none" stroke="var(--kraft-dark)" stroke-width="2.2" stroke-linecap="round">' +
+    '<path d="M20 36 L20 8"/><path d="M20 14 Q14 12 12 7 Q18 8 20 14 Z M20 14 Q26 12 28 7 Q22 8 20 14 Z M20 21 Q14 19 11 14 Q18 15 20 21 Z M20 21 Q26 19 29 14 Q22 15 20 21 Z M20 28 Q14 26 11 21 Q18 22 20 28 Z M20 28 Q26 26 29 21 Q22 22 20 28 Z"/></g></svg>';
+  var OK_SVG = '<svg class="ok" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="10" fill="var(--main)"/><path d="M5.5 10.5 L8.7 13.5 L14.5 7" fill="none" stroke="var(--on-main)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $("lead").textContent = txt("lead", "同じパンを2枚そろえよう");
+  $("rule").textContent = fill(moveLimit ? txt("rule", "カードは{cards}枚（{pairs}組）。2枚めくって1手。{max}手で何組そろえられるかな？") : txt("ruleFree", "{cards}枚のカードから、同じパンの組を見つけてね。"), { cards: N, pairs: PAIRS, max: moveLimit });
+  $("timeNote").textContent = timeLimit ? fill(txt("withLimit", "制限時間は {sec}秒です"), { sec: Math.round(timeLimit) }) : txt("noLimit", "時間の制限はありません");
+  if (prize) { $("prizeRule").textContent = String(prize.rule || ""); $("prizeRule").hidden = !prize.rule; }
+  $("startBtn").textContent = txt("start", "はじめる");
+  $("retryBtn").textContent = txt("retry", "もう一度あそぶ");
+  $("lbMoves").textContent = moveLimit ? txt("movesLeft", "あと") : txt("moves", "手数");
+  $("lbPairs").textContent = txt("pairs", "そろった");
+  $("lbTime").textContent = timeLimit ? txt("timeLeft", "のこり") : txt("time", "時間");
+  $("pairsTotal").textContent = PAIRS;
+  $("listTitle").textContent = txt("listTitle", "今日そろえたパン");
+  $("listEmpty").textContent = txt("listEmpty", "そろえたパンはありません");
+  (function () {
+    var deco = $("deco");
+    [0, 1, 2].forEach(function (k) {
+      var m = document.createElement("div");
+      m.className = "mini face " + (k === 1 ? "front" : "back");
+      if (k === 1) { m.style.transform = "none"; m.appendChild(makeArt(products[0])); }
+      else m.innerHTML = BACK_SVG;
+      deco.appendChild(m);
+    });
+  })();
+  var key = typeof C.storageKey === "string" && C.storageKey ? C.storageKey : "memory-today";
+  var store = {
+    get: function () { try { return window.localStorage.getItem(key); } catch (e) { return null; } },
+    set: function (v) { try { window.localStorage.setItem(key, v); return true; } catch (e) { return false; } }
+  };
+  function storageWorks() {
+    try {
+      var k = key + "-check";
+      window.localStorage.setItem(k, "1");
+      var ok = window.localStorage.getItem(k) === "1";
+      window.localStorage.removeItem(k);
+      return ok;
+    } catch (e) { return false; }
+  }
+  var limitOn = C.dailyLimit === true && storageWorks();
+  if (limitOn) { $("limitNote").textContent = txt("noteLimit", "参加は1日1回まで"); $("limitNote").hidden = false; }
+  var seed = (Date.now() ^ Math.floor((window.performance && performance.now ? performance.now() : 0) * 1000)) >>> 0;
+  function nextUint32() {
+    try {
+      var a = new Uint32Array(1);
+      window.crypto.getRandomValues(a);
+      return a[0];
+    } catch (e) {
+      seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0;
+      return seed;
+    }
+  }
+  var randIndex = L.makeRandIndex(nextUint32);
+  var phase = "title";
+  var round = 0;
+  var g = null, cards = [], timers = [], clock = 0, startedAt = 0, elapsed = 0, closeSeq = [];
+  function later(fn, ms) { var r = round; timers.push(setTimeout(function () { if (r === round) fn(); }, ms)); }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; if (clock) clearInterval(clock); clock = 0; }
+  function toast(s, ms) {
+    var t = $("toast");
+    t.textContent = s; t.classList.toggle("on", !!s);
+    if (s && ms) later(function () { t.classList.remove("on"); }, ms);
+  }
+  function cardLabel(i, open) {
+    var base = txt("card", "カード") + " " + (i + 1);
+    return open ? base + "：" + products[g.deck[i]].name : base + "（裏）";
+  }
+  function openCard(i) {
+    var el = cards[i], front = el.querySelector(".front");
+    closeSeq[i]++;
+    front.textContent = "";
+    var p = products[g.deck[i]];
+    front.appendChild(makeArt(p));
+    front.appendChild(makeName("nm", p.name));
+    el.classList.add("open");
+    el.setAttribute("aria-label", cardLabel(i, true));
+  }
+  function closeCard(i) {
+    var el = cards[i], front = el.querySelector(".front"), seq = ++closeSeq[i];
+    el.classList.remove("open");
+    el.setAttribute("aria-label", cardLabel(i, false));
+    setTimeout(function () { if (closeSeq[i] === seq && !el.classList.contains("open") && !el.classList.contains("matched")) front.textContent = ""; }, reduceMotion ? 220 : 420);
+  }
+  function buildBoard() {
+    var grid = $("grid");
+    grid.textContent = "";
+    cards = []; closeSeq = [];
+    for (var i = 0; i < N; i++) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "card"; b.setAttribute("data-i", String(i));
+      b.innerHTML = '<span class="card-in"><span class="face back">' + BACK_SVG + '</span><span class="face front" aria-hidden="true"></span></span>';
+      grid.appendChild(b);
+      cards.push(b); closeSeq.push(0);
+    }
+    for (var k = 0; k < N; k++) cards[k].setAttribute("aria-label", cardLabel(k, false));
+  }
+  function layout() {
+    var board = $("board"), W = board.clientWidth, H = board.clientHeight;
+    if (!W || !H) return;
+    var gap = N >= 16 ? 4 : 6, best = null;
+    for (var cols = 1; cols <= N; cols++) {
+      if (N % cols) continue;
+      var rows = N / cols;
+      var cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows;
+      var score = Math.min(cw, ch / 1.25);
+      if (!best || score > best.score) best = { cols: cols, cw: cw, ch: ch, score: score };
+    }
+    var w = Math.floor(Math.min(best.cw, best.ch / 0.9, 150));
+    var h = Math.floor(Math.min(best.ch, w * 1.32));
+    var fs = Math.max(12, Math.min(16, Math.floor((w - 3) / maxPart * 10) / 10));
+    var nameH = Math.ceil(fs * 1.2 * maxLines);
+    var art = Math.floor(Math.max(28, Math.min(w * 0.68, h - nameH - 12, 96)));
+    var s = board.style;
+    s.setProperty("--cols", best.cols); s.setProperty("--gap", gap + "px");
+    s.setProperty("--cw", w + "px"); s.setProperty("--ch", h + "px");
+    s.setProperty("--fs", fs + "px"); s.setProperty("--art", art + "px");
+  }
+  window.addEventListener("resize", function () { layout(); resizeFx(); });
+  function updateHud() {
+    $("moves").textContent = moveLimit ? Math.max(0, moveLimit - (g ? g.moves : 0)) + txt("movesUnit", "手") : (g ? g.moves : 0);
+    $("found").textContent = g ? g.found : 0;
+    var shown = timeLimit ? Math.max(0, Math.ceil(timeLimit - elapsed - 1e-9)) : elapsed;
+    $("time").textContent = L.formatTime(shown);
+  }
+  function startClock() {
+    startedAt = Date.now(); elapsed = 0; updateHud();
+    clock = setInterval(function () {
+      elapsed = (Date.now() - startedAt) / 1000;
+      if (timeLimit && elapsed >= timeLimit) { elapsed = timeLimit; updateHud(); timeUp(); return; }
+      updateHud();
+    }, 200);
+  }
+  function stopClock() {
+    if (clock) clearInterval(clock); clock = 0;
+    if (startedAt) elapsed = Math.min(timeLimit || Infinity, (Date.now() - startedAt) / 1000);
+  }
+  function startGame() {
+    if (phase !== "title" && phase !== "result") return;
+    if (limitOn && L.playedToday(store.get(), L.dayKey(new Date()))) { showTitle(); return; }
+    round++;
+    clearTimers(); clearFx();
+    g = L.newGame(L.deal(PAIRS, randIndex));
+    startedAt = 0; elapsed = 0;
+    buildBoard(); updateHud(); toast("");
+    show("gameScreen");
+    layout();
+    if (previewSec > 0) {
+      phase = "preview";
+      for (var i = 0; i < N; i++) openCard(i);
+      toast(txt("preview", "よく見て覚えてね"));
+      later(function () {
+        for (var k = 0; k < N; k++) closeCard(k);
+        toast("");
+        later(function () { phase = "play"; toast(txt("go", "スタート！"), 700); startClock(); }, reduceMotion ? 220 : 420);
+      }, Math.round(previewSec * 1000));
+    } else {
+      phase = "play";
+      startClock();
+    }
+  }
+  function onCard(i) {
+    if (phase !== "play" || !g) return;
+    var ev = L.flip(g, i);
+    if (ev === "busy" || ev === "matched" || ev === "same" || ev === "bad") return;
+    openCard(i);
+    updateHud();
+    if (ev === "match" || ev === "clear") {
+      var a = i, b = -1;
+      for (var k = 0; k < N; k++) if (k !== i && g.matched[k] && g.deck[k] === g.deck[i]) b = k;
+      [a, b].forEach(function (x) {
+        if (x < 0) return;
+        cards[x].classList.add("matched");
+        cards[x].querySelector(".front").insertAdjacentHTML("beforeend", OK_SVG);
+        cards[x].disabled = true;
+        later(function () { cards[x].classList.add("pop"); }, reduceMotion ? 0 : 380);
+      });
+      if (ev === "clear") {
+        phase = "end";
+        stopClock(); updateHud();
+        later(function () { celebrate(); }, reduceMotion ? 0 : 400);
+        later(function () { showResult(true, false); }, 1100);
+      }
+    }
+    if (L.isOver(g, moveLimit)) {
+      phase = "end";
+      stopClock(); updateHud();
+      later(function () { toast(txt("over", "おしまい！")); }, 500);
+      later(function () { showResult(false, false); }, 1700);
+    } else if (ev === "miss") {
+      var pair = g.open.slice();
+      later(function () {
+        if (phase !== "play") return;
+        L.hide(g);
+        pair.forEach(closeCard);
+      }, flipBackMs);
+    }
+  }
+  function timeUp() {
+    if (phase !== "play") return;
+    phase = "end";
+    clearTimers();
+    toast(txt("timeUp", "時間切れ"));
+    later(function () { showResult(false, true); }, 1000);
+  }
+  function showResult(cleared, timedOut) {
+    clearTimers();
+    var rank = L.rankFor(C.ranks, g.found), gift = L.prizeFor(prize, rank), now = new Date(), kinds = [];
+    products.forEach(function (p, k) { if (g.deck.some(function (d, i) { return d === k && g.matched[i]; })) kinds.push(k); });
+    var rec = { v: 2, day: L.dayKey(now), at: now.getTime(), moves: g.moves, sec: elapsed, cleared: cleared, timedOut: timedOut, kinds: kinds,
+                title: rank ? rank.title : "", gift: gift, code: gift ? L.makeCode(nextUint32, 6) : "" };
+    if (limitOn && !store.set(JSON.stringify(rec))) limitOn = false;
+    renderResult(rec, false);
+  }
+  function renderResult(rec, revisit) {
+    phase = "result";
+    var res = { moves: rec.moves, time: L.formatTime(rec.sec), found: Math.min(rec.kinds.length, PAIRS), pairs: PAIRS }, gift = rec.gift;
+    $("resHead").textContent = rec.cleared ? txt("clear", "全部そろいました！") : fill(txt("score", "{pairs}組中 {found}組でした"), res);
+    $("resSum").textContent = (rec.timedOut ? txt("timeUp", "時間切れ") + "　" : "") + fill(rec.cleared ? txt("clearSummary", "{moves}手・{time}でそろえました") : txt("overSummary", "{moves}手・{time}の挑戦でした"), res);
+    $("resRank").textContent = rec.title; $("resRank").hidden = !rec.title;
+    var cpText = { cpLabel: String((prize && prize.label) || ""), cpName: gift, cpNote: prize && typeof prize.note === "string" ? prize.note : "", cpStaff: prize && typeof prize.staff === "string" ? prize.staff : "",
+                   cpTimeL: txt("metaTime", "日時"), cpTime: L.formatDateTime(new Date(rec.at)), cpCodeL: txt("metaCode", "確認番号"), cpCode: rec.code };
+    Object.keys(cpText).forEach(function (id) { $(id).textContent = gift ? cpText[id] : ""; });
+    $("coupon").hidden = !gift;
+    var list = $("plist");
+    list.textContent = "";
+    products.forEach(function (p, k) {
+      if (rec.kinds.indexOf(k) < 0) return;
+      var li = document.createElement("li");
+      li.appendChild(makeArt(p));
+      var tx = document.createElement("div"); tx.className = "tx";
+      tx.appendChild(makeName("pn", p.name));
+      if (typeof p.note === "string" && p.note) { var nt = document.createElement("p"); nt.className = "pt"; nt.textContent = p.note; tx.appendChild(nt); }
+      li.appendChild(tx);
+      list.appendChild(li);
+    });
+    $("listEmpty").hidden = list.children.length > 0;
+    var msg = $("resMsg"), btn = $("retryBtn");
+    if (limitOn) {
+      msg.hidden = false; msg.textContent = revisit ? txt("limitRevisit", "今日はもう遊びました。また明日どうぞ！") : txt("limitDone", "参加は1日1回です。また明日どうぞ！");
+      btn.hidden = true;
+    } else {
+      msg.hidden = true;
+      btn.hidden = false;
+      btn.disabled = true;
+      later(function () { btn.disabled = false; }, 600);
+    }
+    show("resultScreen");
+  }
+  function showTitle() {
+    var saved = limitOn ? L.parseRecord(store.get(), L.dayKey(new Date())) : null;
+    if (saved) { renderResult(saved, true); return; }
+    phase = "title";
+    var done = limitOn && L.playedToday(store.get(), L.dayKey(new Date()));
+    $("startBtn").hidden = !!done;
+    $("titleLimitMsg").hidden = !done;
+    if (done) $("titleLimitMsg").textContent = txt("limitRevisit", "今日はもう遊びました。また明日どうぞ！");
+    show("titleScreen");
+  }
+  $("startBtn").addEventListener("click", startGame);
+  $("retryBtn").addEventListener("click", function () {
+    if (phase !== "result" || limitOn || $("retryBtn").disabled) return;
+    startGame();
+  });
+  $("grid").addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".card") : null;
+    if (!b) return;
+    onCard(Number(b.getAttribute("data-i")));
+  });
+  $("gameScreen").addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+  var fx = $("fx"), fctx = fx.getContext("2d"), FW = 0, FH = 0, FDPR = 1;
+  var parts = [], running = false, lastT = 0;
+  function resizeFx() {
+    FDPR = Math.min(window.devicePixelRatio || 1, 2);
+    FW = window.innerWidth; FH = window.innerHeight;
+    fx.width = Math.round(FW * FDPR); fx.height = Math.round(FH * FDPR);
+  }
+  resizeFx();
+  function clearFx() {
+    parts.length = 0;
+    fctx.setTransform(1, 0, 0, 1, 0, 0);
+    fctx.clearRect(0, 0, fx.width, fx.height);
+  }
+  function celebrate() {
+    if (reduceMotion) return;
+    var cols = [col.main || "#e8b54d", col.kraft || "#c69c68", col.face || "#fbf6ec", "#d98b5f", "#9bb7a4"];
+    for (var i = 0; i < 110; i++) {
+      var a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, sp = 240 + Math.random() * 330;
+      parts.push({ x: FW / 2, y: FH * 0.55, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 560, age: 0, life: 1.5 + Math.random() * 0.9,
+                   size: 4 + Math.random() * 5, color: cols[i % cols.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 9 });
+    }
+    if (!running) { running = true; lastT = performance.now(); requestAnimationFrame(tickFx); }
+  }
+  function tickFx(now) {
+    var dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
+    fctx.setTransform(FDPR, 0, 0, FDPR, 0, 0);
+    fctx.clearRect(0, 0, FW, FH);
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i];
+      p.age += dt; p.vy += p.g * dt; p.vx *= 0.99; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      if (p.age >= p.life || p.y > FH + 30) { parts.splice(i, 1); continue; }
+      fctx.save();
+      fctx.globalAlpha = Math.min(1, (1 - p.age / p.life) * 2);
+      fctx.translate(p.x, p.y); fctx.rotate(p.rot);
+      fctx.fillStyle = p.color;
+      fctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
+      fctx.restore();
+    }
+    if (parts.length) requestAnimationFrame(tickFx);
+    else { running = false; fctx.clearRect(0, 0, FW, FH); }
+  }
+  showTitle();
+  document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+})();
+</script>
+<script>
+(function () {
+  var OK = ["ryvona-works.github.io"];
+  function okHost(h) { h = String(h || ''); if (h.charAt(h.length - 1) === '.') h = h.slice(0, -1); return h === 'localhost' || h === '127.0.0.1' || OK.indexOf(h) >= 0; }
+  var allowed = location.protocol === 'file:' || okHost(location.hostname);
+  if (window.top !== window.self) {
+    try { if (!okHost(window.top.location.hostname)) allowed = false; } catch (e) { allowed = false; }
+  }
+  var miss = 0;
+  function credit() {
+    var t = document.body ? document.body.innerText || '' : '';
+    if (t.indexOf('Sample by Ryvona') >= 0) { miss = 0; return; }
+    if (++miss < 3) return;
+    var d = document.createElement('div');
+    d.textContent = 'Sample by Ryvona';
+    d.setAttribute('style', 'position:fixed;right:8px;bottom:6px;z-index:2147483647;font:12px sans-serif;color:#555;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;pointer-events:none');
+    document.body.appendChild(d);
+  }
+  function banner() {
+    if (allowed || document.getElementById('ryvona-guard')) return;
+    var b = document.createElement('div');
+    b.id = 'ryvona-guard';
+    b.textContent = 'このページは Ryvona の見本を無断で転載したものです。';
+    if (OK[0]) {
+      var h = document.createElement('span'); h.style.whiteSpace = 'nowrap'; h.textContent = OK[0];
+      b.appendChild(document.createTextNode('本物は ')); b.appendChild(h); b.appendChild(document.createTextNode(' で遊べます。'));
+    }
+    b.setAttribute('style', 'position:fixed;left:0;right:0;top:0;z-index:2147483647;font:14px sans-serif;color:#fff;background:#b00020;padding:10px 12px;text-align:center;word-break:keep-all;overflow-wrap:anywhere');
+    document.body.appendChild(b);
+  }
+  function run() { credit(); banner(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  setInterval(run, 3000);
+})();
+</script>
+</body>
+</html>
